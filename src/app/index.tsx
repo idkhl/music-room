@@ -5,7 +5,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  View,
+  View, 
 } from "react-native";
 
 type SocialProvider = "Google" | "Facebook";
