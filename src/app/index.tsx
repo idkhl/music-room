@@ -1,11 +1,13 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
+  SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View, 
+  View,
 } from "react-native";
 
 type SocialProvider = "Google" | "Facebook";
@@ -181,214 +183,382 @@ export default function Accueil() {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Music Room</Text>
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.topGlow} />
+      <View style={styles.bottomGlow} />
 
-      <View style={styles.row}>
-        <TouchableOpacity
-          style={[
-            styles.button,
-            isLogin ? styles.buttonActive : styles.buttonInactive,
-          ]}
-          onPress={() => setIsLogin(true)}
-        >
-          <Text style={styles.buttonText}>Sign in</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.button,
-            !isLogin ? styles.buttonActive : styles.buttonInactive,
-          ]}
-          onPress={() => setIsLogin(false)}
-        >
-          <Text style={styles.buttonText}>Sign up</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Text style={styles.subtitle}>
-        {isLogin ? "Sign in to your account" : "Create a new account"}
-      </Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Enter your email"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        value={email}
-        onChangeText={setEmail}
-      />
-
-      {!isLogin && (
-        <TextInput
-          style={styles.input}
-          placeholder="Display name"
-          autoCapitalize="words"
-          value={displayName}
-          onChangeText={setDisplayName}
-        />
-      )}
-
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        secureTextEntry={true}
-        value={password}
-        onChangeText={setPassword}
-      />
-
-      {isLogin && (
-        <TouchableOpacity
-          style={styles.forgotPasswordContainer}
-          onPress={handleForgotPassword}
-        >
-          <Text style={styles.forgotPasswordText}>Forgot password?</Text>
-        </TouchableOpacity>
-      )}
-
-      <TouchableOpacity
-        style={[
-          styles.submitButton,
-          !canSubmit ? styles.submitButtonDisabled : null,
-        ]}
-        onPress={handleAuthSubmit}
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.buttonText}>
-          {isLogin ? "Sign in" : "Create account"}
-        </Text>
-      </TouchableOpacity>
-
-      {!!statusMessage && (
-        <Text style={styles.statusMessage}>{statusMessage}</Text>
-      )}
-
-      {!!pendingVerificationEmail && (
-        <TouchableOpacity
-          style={styles.secondaryButton}
-          onPress={handleConfirmEmail}
-        >
-          <Text style={styles.secondaryButtonText}>
-            I have verified my email
+        <View style={styles.heroCard}>
+          <Text style={styles.kicker}>Music Room</Text>
+          <Text style={styles.title}>Your backstage for shared listening.</Text>
+          <Text style={styles.heroText}>
+            Sign in to manage playlists, control sessions, and keep your music
+            identity in one place.
           </Text>
-        </TouchableOpacity>
-      )}
 
-      {!!resetPasswordEmail && (
-        <View style={styles.resetContainer}>
-          <Text style={styles.resetTitle}>
-            Change password for {resetPasswordEmail}
+          <View style={styles.badgeRow}>
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>Private rooms</Text>
+            </View>
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>Fast sign-in</Text>
+            </View>
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>Social links</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.authCard}>
+          <View style={styles.row}>
+            <TouchableOpacity
+              style={[
+                styles.button,
+                isLogin ? styles.buttonActive : styles.buttonInactive,
+              ]}
+              onPress={() => setIsLogin(true)}
+            >
+              <Text style={styles.buttonText}>Sign in</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.button,
+                !isLogin ? styles.buttonActive : styles.buttonInactive,
+              ]}
+              onPress={() => setIsLogin(false)}
+            >
+              <Text style={styles.buttonText}>Sign up</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.subtitle}>
+            {isLogin ? "Sign in to your account" : "Create a new account"}
           </Text>
+
           <TextInput
             style={styles.input}
-            placeholder="New password"
-            secureTextEntry={true}
-            value={newPassword}
-            onChangeText={setNewPassword}
+            placeholder="Enter your email"
+            placeholderTextColor="#8C92A4"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            value={email}
+            onChangeText={setEmail}
           />
+
+          {!isLogin && (
+            <TextInput
+              style={styles.input}
+              placeholder="Display name"
+              placeholderTextColor="#8C92A4"
+              autoCapitalize="words"
+              autoComplete="name"
+              value={displayName}
+              onChangeText={setDisplayName}
+            />
+          )}
+
+          <TextInput
+            style={styles.input}
+            placeholder="Password"
+            placeholderTextColor="#8C92A4"
+            secureTextEntry={true}
+            autoComplete="password"
+            value={password}
+            onChangeText={setPassword}
+          />
+
+          {isLogin && (
+            <TouchableOpacity
+              style={styles.forgotPasswordContainer}
+              onPress={handleForgotPassword}
+            >
+              <Text style={styles.forgotPasswordText}>Forgot password?</Text>
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity
-            style={styles.secondaryButton}
-            onPress={handleResetPassword}
+            style={[
+              styles.submitButton,
+              !canSubmit ? styles.submitButtonDisabled : null,
+            ]}
+            onPress={handleAuthSubmit}
+            disabled={!canSubmit}
           >
-            <Text style={styles.secondaryButtonText}>Update password</Text>
+            <Text style={styles.submitButtonText}>
+              {isLogin ? "Sign in" : "Create account"}
+            </Text>
+          </TouchableOpacity>
+
+          {!!statusMessage && (
+            <View style={styles.statusBanner}>
+              <Text style={styles.statusMessage}>{statusMessage}</Text>
+            </View>
+          )}
+
+          {!!pendingVerificationEmail && (
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              onPress={handleConfirmEmail}
+            >
+              <Text style={styles.secondaryButtonText}>
+                I have verified my email
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {!!resetPasswordEmail && (
+            <View style={styles.resetContainer}>
+              <Text style={styles.resetTitle}>
+                Change password for {resetPasswordEmail}
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="New password"
+                placeholderTextColor="#8C92A4"
+                secureTextEntry={true}
+                value={newPassword}
+                onChangeText={setNewPassword}
+              />
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={handleResetPassword}
+              >
+                <Text style={styles.secondaryButtonText}>Update password</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <View style={styles.dividerContainer}>
+            <View style={styles.divider} />
+            <Text style={styles.dividerText}>OR</Text>
+            <View style={styles.divider} />
+          </View>
+
+          <TouchableOpacity
+            style={[styles.socialButton, styles.googleButton]}
+            onPress={() => handleSocialAuth("Google")}
+          >
+            <Text style={styles.socialButtonText}>Continue with Google</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.socialButton, styles.facebookButton]}
+            onPress={() => handleSocialAuth("Facebook")}
+          >
+            <Text style={styles.socialButtonText}>Continue with Facebook</Text>
           </TouchableOpacity>
         </View>
-      )}
 
-      <View style={styles.dividerContainer}>
-        <View style={styles.divider} />
-        <Text style={styles.dividerText}>OR</Text>
-        <View style={styles.divider} />
-      </View>
-
-      <TouchableOpacity
-        style={[styles.socialButton, styles.googleButton]}
-        onPress={() => handleSocialAuth("Google")}
-      >
-        <Text style={styles.socialButtonText}>Continue with Google</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[styles.socialButton, styles.facebookButton]}
-        onPress={() => handleSocialAuth("Facebook")}
-      >
-        <Text style={styles.socialButtonText}>Continue with Facebook</Text>
-      </TouchableOpacity>
-    </View>
+        <View style={styles.featureGrid}>
+          <View style={styles.featureCard}>
+            <Text style={styles.featureTitle}>Playlists</Text>
+            <Text style={styles.featureText}>
+              Build and share sessions that feel like a live set.
+            </Text>
+          </View>
+          <View style={styles.featureCard}>
+            <Text style={styles.featureTitle}>Control</Text>
+            <Text style={styles.featureText}>
+              Delegate devices and guest access without losing the vibe.
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
+    backgroundColor: "#08111F",
   },
-  title: { fontSize: 24, fontWeight: "bold", marginBottom: 20 },
-  subtitle: { fontSize: 16, marginBottom: 15, color: "gray" },
-  row: { flexDirection: "row", gap: 10, marginBottom: 20 },
-  button: { padding: 10, borderRadius: 5, flex: 1, alignItems: "center" },
-  buttonActive: { backgroundColor: "#007AFF" },
-  buttonInactive: { backgroundColor: "#A0A0A0" },
-  buttonText: { color: "white", fontWeight: "bold" },
+  topGlow: {
+    position: "absolute",
+    top: -110,
+    right: -90,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: "rgba(123, 97, 255, 0.22)",
+  },
+  bottomGlow: {
+    position: "absolute",
+    bottom: -120,
+    left: -80,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: "rgba(17, 196, 182, 0.16)",
+  },
+  container: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 40,
+    gap: 16,
+  },
+  heroCard: {
+    backgroundColor: "rgba(12, 20, 36, 0.92)",
+    borderRadius: 28,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+  },
+  kicker: {
+    color: "#8CC6FF",
+    textTransform: "uppercase",
+    letterSpacing: 1.4,
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 10,
+  },
+  title: {
+    fontSize: 34,
+    lineHeight: 39,
+    fontWeight: "800",
+    color: "#F6F8FF",
+    marginBottom: 12,
+  },
+  heroText: {
+    color: "#B8C1D9",
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 18 },
+  badge: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+  },
+  badgeText: { color: "#E9EDFF", fontSize: 12, fontWeight: "600" },
+  authCard: {
+    backgroundColor: "rgba(12, 20, 36, 0.96)",
+    borderRadius: 28,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+  },
+  subtitle: {
+    fontSize: 16,
+    marginBottom: 15,
+    color: "#D6DCF1",
+    fontWeight: "600",
+  },
+  row: { flexDirection: "row", gap: 10, marginBottom: 18 },
+  button: {
+    paddingVertical: 12,
+    borderRadius: 16,
+    flex: 1,
+    alignItems: "center",
+  },
+  buttonActive: { backgroundColor: "#F7A21A" },
+  buttonInactive: { backgroundColor: "rgba(255, 255, 255, 0.08)" },
+  buttonText: { color: "white", fontWeight: "800" },
   input: {
     width: "100%",
-    height: 40,
-    borderColor: "gray",
+    minHeight: 54,
+    borderColor: "rgba(255, 255, 255, 0.08)",
     borderWidth: 1,
-    borderRadius: 5,
-    marginBottom: 15,
-    paddingHorizontal: 10,
+    borderRadius: 16,
+    marginBottom: 14,
+    paddingHorizontal: 16,
+    color: "#F6F8FF",
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
   },
   submitButton: {
-    backgroundColor: "#28A745",
-    padding: 15,
-    borderRadius: 5,
+    backgroundColor: "#FF7A00",
+    paddingVertical: 15,
+    borderRadius: 16,
     width: "100%",
     alignItems: "center",
     marginTop: 10,
   },
-  submitButtonDisabled: { opacity: 0.85 },
+  submitButtonDisabled: { opacity: 0.45 },
+  submitButtonText: { color: "white", fontWeight: "800", fontSize: 16 },
   forgotPasswordContainer: {
     width: "100%",
     alignItems: "flex-end",
     marginBottom: 15,
   },
-  forgotPasswordText: { color: "#007AFF", fontSize: 14 },
+  forgotPasswordText: { color: "#8CC6FF", fontSize: 14, fontWeight: "600" },
+  statusBanner: {
+    borderRadius: 16,
+    backgroundColor: "rgba(17, 196, 182, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(17, 196, 182, 0.22)",
+    padding: 12,
+    marginTop: 2,
+  },
   statusMessage: {
     width: "100%",
-    marginTop: 12,
-    marginBottom: 6,
-    color: "#495057",
+    color: "#D9FFF8",
     fontSize: 14,
+    lineHeight: 20,
   },
   secondaryButton: {
-    backgroundColor: "#0D6EFD",
-    padding: 12,
-    borderRadius: 5,
+    backgroundColor: "#13263F",
+    paddingVertical: 13,
+    borderRadius: 16,
     width: "100%",
     alignItems: "center",
     marginTop: 8,
   },
-  secondaryButtonText: { color: "white", fontWeight: "bold" },
-  resetContainer: { width: "100%", marginTop: 10 },
-  resetTitle: { color: "#212529", marginBottom: 10, fontSize: 14 },
+  secondaryButtonText: { color: "#F6F8FF", fontWeight: "800" },
+  resetContainer: {
+    width: "100%",
+    marginTop: 10,
+    padding: 14,
+    borderRadius: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.03)",
+  },
+  resetTitle: {
+    color: "#F6F8FF",
+    marginBottom: 10,
+    fontSize: 14,
+    fontWeight: "600",
+  },
   dividerContainer: {
     flexDirection: "row",
     alignItems: "center",
     marginVertical: 20,
     width: "100%",
   },
-  divider: { flex: 1, height: 1, backgroundColor: "#E0E0E0" },
-  dividerText: { marginHorizontal: 10, color: "gray", fontWeight: "bold" },
+  divider: { flex: 1, height: 1, backgroundColor: "rgba(255, 255, 255, 0.12)" },
+  dividerText: { marginHorizontal: 10, color: "#91A0C3", fontWeight: "800" },
   socialButton: {
-    padding: 15,
-    borderRadius: 5,
+    paddingVertical: 15,
+    borderRadius: 16,
     width: "100%",
     alignItems: "center",
     marginBottom: 10,
   },
-  googleButton: { backgroundColor: "#DB4437" },
-  facebookButton: { backgroundColor: "#4267B2" },
-  socialButtonText: { color: "white", fontWeight: "bold" },
+  googleButton: { backgroundColor: "#202A3D" },
+  facebookButton: { backgroundColor: "#1C2C52" },
+  socialButtonText: { color: "white", fontWeight: "800" },
+  featureGrid: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  featureCard: {
+    flex: 1,
+    backgroundColor: "rgba(12, 20, 36, 0.72)",
+    borderRadius: 22,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+  },
+  featureTitle: {
+    color: "#F6F8FF",
+    fontWeight: "800",
+    fontSize: 15,
+    marginBottom: 8,
+  },
+  featureText: { color: "#B8C1D9", fontSize: 13, lineHeight: 19 },
 });

@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Modal,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -10,13 +11,14 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import DeezerSearchModal from "../components/deezer_box";
 
-// Types for the data structures used in the dashboard.
 interface Device {
   id: string;
   name: string;
   hasLicense: boolean;
 }
+
 interface Friend {
   id: string;
   name: string;
@@ -34,17 +36,32 @@ interface PlaylistItem {
 export default function Dashboard() {
   const router = useRouter();
 
-  // --- Dashboard and modal state ---
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [playlistName, setPlaylistName] = useState("");
   const [playlists, setPlaylists] = useState<PlaylistItem[]>([]);
 
-  // --- Collaborative playlist state (Playlist Editor requirement) ---
   const [isCollaborative, setIsCollaborative] = useState(false);
   const [isPublic, setIsPublic] = useState(true);
+  useEffect(() => {
+    const fetchPlaylists = async () => {
+      try {
+        const BACKEND_URL =
+          process.env.EXPO_PUBLIC_API_URL || "http://localhost:3000";
+        const response = await fetch(`${BACKEND_URL}/api/playlists`);
+
+        if (response.ok) {
+          const data = await response.json();
+          setPlaylists(data); // On remplace la liste vide par les données de PostgreSQL
+        }
+      } catch (error) {
+        console.error("Erreur de chargement des playlists :", error);
+      }
+    };
+
+    fetchPlaylists();
+  }, []); // Le tableau vide [] signifie que ça s'exécute une seule fois au chargement
   const [restrictEditing, setRestrictEditing] = useState(false);
 
-  // --- Control and delegation state (Music Control requirement) ---
   const [devices, setDevices] = useState<Device[]>([
     { id: "dev-1", name: "Jean's iPhone 15", hasLicense: true },
     { id: "dev-2", name: "Living Room iPad", hasLicense: false },
@@ -54,84 +71,143 @@ export default function Dashboard() {
     { id: "f-2", name: "Thomas Bernard", hasControl: true },
   ]);
 
-  // --- Settings management functions ---
+  // États pour Deezer
+  const [isDeezerModalOpen, setIsDeezerModalOpen] = useState(false);
+  const [playlistTracks, setPlaylistTracks] = useState<any[]>([]);
+
+  // ÉTAPE 1 : Valider le nom et passer à la sélection musicale
+  const handleProceedToDeezer = () => {
+    const trimmedPlaylistName = playlistName.trim();
+    if (!trimmedPlaylistName) {
+      alert("Veuillez entrer un nom pour la playlist");
+      return;
+    }
+    setIsCreateModalOpen(false);
+    setIsDeezerModalOpen(true);
+  };
+
+  // ÉTAPE 2 : Récupérer les sons de Deezer, créer la playlist et tout réinitialiser
+  const finalizePlaylist = async (selectedTracks: any[]) => {
+    const trimmedPlaylistName = playlistName.trim();
+    setPlaylistTracks(selectedTracks);
+
+    const playlistData = {
+      playlistName: trimmedPlaylistName,
+      isCollaborative,
+      isPublic,
+      restrictEditing,
+      devicesWithLicense: devices.filter((device) => device.hasLicense),
+      friendsWithControl: friends.filter((friend) => friend.hasControl),
+      tracks: selectedTracks,
+    };
+
+    console.log("Envoi de la playlist au backend...", playlistData);
+
+    try {
+      const BACKEND_URL =
+        process.env.EXPO_PUBLIC_API_URL || "http://localhost:3000";
+
+      const response = await fetch(`${BACKEND_URL}/api/playlists`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(playlistData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP: ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log("✅ Réponse du serveur :", result);
+
+      // On utilise le VRAI ID généré par PostgreSQL
+      setPlaylists((currentPlaylists) => [
+        {
+          id: result.id,
+          name: trimmedPlaylistName,
+          isCollaborative,
+          isPublic,
+          restrictEditing,
+        },
+        ...currentPlaylists,
+      ]);
+
+      // Fermeture de la modale et réinitialisation
+      setIsDeezerModalOpen(false);
+      setPlaylistName("");
+      setIsCollaborative(false);
+      setIsPublic(true);
+      setRestrictEditing(false);
+    } catch (error) {
+      console.error("Erreur lors de la création de la playlist :", error);
+      alert("Impossible de contacter le serveur pour sauvegarder la playlist.");
+    }
+  };
+
   const toggleDeviceLicense = (id: string) => {
-    setDevices(
-      devices.map((d) =>
-        d.id === id ? { ...d, hasLicense: !d.hasLicense } : d,
+    setDevices((currentDevices) =>
+      currentDevices.map((device) =>
+        device.id === id
+          ? { ...device, hasLicense: !device.hasLicense }
+          : device,
       ),
     );
   };
 
   const toggleFriendControl = (id: string) => {
-    setFriends(
-      friends.map((f) =>
-        f.id === id ? { ...f, hasControl: !f.hasControl } : f,
+    setFriends((currentFriends) =>
+      currentFriends.map((friend) =>
+        friend.id === id
+          ? { ...friend, hasControl: !friend.hasControl }
+          : friend,
       ),
     );
   };
 
-  const handleCreatePlaylist = () => {
-    const trimmedPlaylistName = playlistName.trim();
-
-    if (!trimmedPlaylistName) {
-      return;
-    }
-
-    // TODO: Send this full configuration to the backend REST API.
-    console.log("Creating playlist with full configuration:", {
-      playlistName: trimmedPlaylistName,
-      isCollaborative,
-      isPublic,
-      restrictEditing,
-      devicesWithLicense: devices.filter((d) => d.hasLicense),
-      friendsWithControl: friends.filter((f) => f.hasControl),
-    });
-
-    setPlaylists((currentPlaylists) => [
-      {
-        id: `${Date.now()}`,
-        name: trimmedPlaylistName,
-        isCollaborative,
-        isPublic,
-        restrictEditing,
-      },
-      ...currentPlaylists,
-    ]);
-
-    // Reset and close the modal.
-    setIsCreateModalOpen(false);
-    setPlaylistName("");
-    setIsCollaborative(false);
-    setIsPublic(true);
-    setRestrictEditing(false);
-  };
-
   return (
-    <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Dashboard</Text>
-          <Text style={styles.subtitle}>Welcome to your Music Room</Text>
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.topGlow} />
+      <View style={styles.bottomGlow} />
+
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.headerCard}>
+          <Text style={styles.kicker}>Dashboard</Text>
+          <Text style={styles.title}>Your music control center</Text>
+          <Text style={styles.subtitle}>
+            Create playlists, manage collaborators, and keep your listening vibe
+            dialed in.
+          </Text>
         </View>
 
-        {/* Primary action: create a playlist */}
         <TouchableOpacity
-          style={styles.createButton}
+          style={styles.primaryButton}
           onPress={() => setIsCreateModalOpen(true)}
         >
-          <Text style={styles.createButtonText}>✨ Create a playlist</Text>
+          <Text style={styles.primaryButtonText}>✨ Create a playlist</Text>
         </TouchableOpacity>
 
-        <View style={styles.playlistsSection}>
-          <Text style={styles.sectionTitle}>Created playlists</Text>
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Created playlists</Text>
+            <Text style={styles.helperText}>{playlists.length}</Text>
+          </View>
+
           {playlists.length === 0 ? (
             <Text style={styles.emptyStateText}>
               Your created playlists will appear here.
             </Text>
           ) : (
             playlists.map((playlist) => (
-              <View key={playlist.id} style={styles.playlistCard}>
+              <TouchableOpacity
+                key={playlist.id}
+                style={styles.playlistCard}
+                onPress={() => router.push(`/playlist/${playlist.id}`)}
+              >
                 <Text style={styles.playlistTitle}>{playlist.name}</Text>
                 <Text style={styles.playlistMeta}>
                   {playlist.isCollaborative ? "Collaborative" : "Solo"}
@@ -140,15 +216,15 @@ export default function Dashboard() {
                   {" • "}
                   {playlist.restrictEditing ? "Guests only" : "Open editing"}
                 </Text>
-              </View>
+              </TouchableOpacity>
             ))
           )}
         </View>
 
-        {/* Remaining dashboard actions: profile and sign out */}
-        <View style={styles.secondaryMenu}>
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Quick actions</Text>
           <TouchableOpacity
-            style={styles.card}
+            style={styles.linkCard}
             onPress={() => router.push("/profile")}
           >
             <Text style={styles.cardTitle}>👤 My Profile & Preferences</Text>
@@ -166,268 +242,318 @@ export default function Dashboard() {
         </TouchableOpacity>
       </ScrollView>
 
-      {/* =======================================================
-          Playlist configuration modal (all in one)
-          ======================================================= */}
+      {/* MODALE DE CONFIGURATION */}
       <Modal
         visible={isCreateModalOpen}
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => setIsCreateModalOpen(false)}
       >
-        <ScrollView contentContainerStyle={styles.modalContainer}>
-          <Text style={styles.modalTitle}>New Playlist</Text>
+        <SafeAreaView style={styles.modalScreen}>
+          <ScrollView
+            contentContainerStyle={styles.modalContainer}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={styles.modalTitle}>Create a new playlist</Text>
 
-          {/* Playlist name */}
-          <TextInput
-            style={styles.input}
-            placeholder="Your playlist name..."
-            value={playlistName}
-            onChangeText={setPlaylistName}
-          />
-
-          {/* Enable collaborative mode */}
-          <View style={styles.switchRow}>
-            <Text style={styles.settingLabel}>
-              🤝 Enable collaborative mode
-            </Text>
-            <Switch
-              value={isCollaborative}
-              onValueChange={setIsCollaborative}
+            <TextInput
+              style={styles.input}
+              placeholder="Your playlist name..."
+              placeholderTextColor="#8C92A4"
+              value={playlistName}
+              onChangeText={setPlaylistName}
             />
-          </View>
 
-          {/* Collaborative settings shown only when enabled */}
-          {isCollaborative && (
-            <View style={styles.sectionBox}>
-              <Text style={styles.sectionSubtitle}>
-                Collaborative Playlist Options
-              </Text>
-
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionLabel}>Collaboration</Text>
               <View style={styles.switchRow}>
-                <Text style={styles.subSettingLabel}>
-                  Visibility: {isPublic ? "🌐 Public" : "🔒 Private"}
-                </Text>
-                <Switch value={isPublic} onValueChange={setIsPublic} />
-              </View>
-
-              <View style={styles.switchRow}>
-                <Text style={styles.subSettingLabel}>
-                  Editing rights:{" "}
-                  {restrictEditing ? "👥 Guests" : "🌍 Everyone"}
+                <Text style={styles.settingLabel}>
+                  🤝 Enable collaborative mode
                 </Text>
                 <Switch
-                  value={restrictEditing}
-                  onValueChange={setRestrictEditing}
+                  value={isCollaborative}
+                  onValueChange={setIsCollaborative}
+                  trackColor={{ false: "#4A5568", true: "#F7A21A" }}
+                  thumbColor={isCollaborative ? "#FFFFFF" : "#D8DEF3"}
                 />
               </View>
             </View>
-          )}
 
-          {/* Control and delegation settings */}
-          <View style={styles.sectionBox}>
-            <Text style={styles.sectionSubtitle}>
-              Control & License Settings
-            </Text>
+            {isCollaborative && (
+              <View style={styles.sectionCard}>
+                <Text style={styles.sectionLabel}>Playlist visibility</Text>
 
-            {/* Device license management */}
-            <Text style={styles.listHeader}>Device licenses:</Text>
-            {devices.map((device) => (
-              <View key={device.id} style={styles.listItem}>
-                <Text style={styles.itemText}>{device.name}</Text>
-                <TouchableOpacity
-                  style={[
-                    styles.badge,
-                    device.hasLicense
-                      ? styles.badgeActive
-                      : styles.badgeInactive,
-                  ]}
-                  onPress={() => toggleDeviceLicense(device.id)}
-                >
-                  <Text style={styles.badgeText}>
-                    {device.hasLicense ? "Enabled" : "Disabled"}
+                <View style={styles.switchRow}>
+                  <Text style={styles.settingLabel}>
+                    Visibility: {isPublic ? "🌐 Public" : "🔒 Private"}
                   </Text>
-                </TouchableOpacity>
-              </View>
-            ))}
+                  <Switch
+                    value={isPublic}
+                    onValueChange={setIsPublic}
+                    trackColor={{ false: "#4A5568", true: "#F7A21A" }}
+                    thumbColor={isPublic ? "#FFFFFF" : "#D8DEF3"}
+                  />
+                </View>
 
-            {/* Delegate to friends */}
-            <Text style={styles.listHeader}>Delegate control to friends:</Text>
-            {friends.map((friend) => (
-              <View key={friend.id} style={styles.listItem}>
-                <Text style={styles.itemText}>{friend.name}</Text>
-                <TouchableOpacity
-                  style={[
-                    styles.actionBtn,
-                    friend.hasControl ? styles.btnDanger : styles.btnPrimary,
-                  ]}
-                  onPress={() => toggleFriendControl(friend.id)}
-                >
-                  <Text style={styles.badgeText}>
-                    {friend.hasControl ? "Revoke" : "Delegate"}
+                <View style={styles.switchRow}>
+                  <Text style={styles.settingLabel}>
+                    Editing rights:{" "}
+                    {restrictEditing ? "👥 Guests" : "🌍 Everyone"}
                   </Text>
-                </TouchableOpacity>
+                  <Switch
+                    value={restrictEditing}
+                    onValueChange={setRestrictEditing}
+                    trackColor={{ false: "#4A5568", true: "#F7A21A" }}
+                    thumbColor={restrictEditing ? "#FFFFFF" : "#D8DEF3"}
+                  />
+                </View>
               </View>
-            ))}
-          </View>
+            )}
 
-          {/* Form action buttons */}
-          <TouchableOpacity
-            style={styles.submitButton}
-            onPress={handleCreatePlaylist}
-          >
-            <Text style={styles.submitButtonText}>
-              Confirm and start the radio
-            </Text>
-          </TouchableOpacity>
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionLabel}>
+                Control & license settings
+              </Text>
 
-          <TouchableOpacity
-            style={styles.cancelButton}
-            onPress={() => setIsCreateModalOpen(false)}
-          >
-            <Text style={styles.cancelButtonText}>Cancel</Text>
-          </TouchableOpacity>
-        </ScrollView>
+              <Text style={styles.listHeader}>Device licenses:</Text>
+              {devices.map((device) => (
+                <View key={device.id} style={styles.listItem}>
+                  <Text style={styles.itemText}>{device.name}</Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.badge,
+                      device.hasLicense
+                        ? styles.badgeActive
+                        : styles.badgeInactive,
+                    ]}
+                    onPress={() => toggleDeviceLicense(device.id)}
+                  >
+                    <Text style={styles.badgeText}>
+                      {device.hasLicense ? "Enabled" : "Disabled"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+
+              <Text style={styles.listHeader}>
+                Delegate control to friends:
+              </Text>
+              {friends.map((friend) => (
+                <View key={friend.id} style={styles.listItem}>
+                  <Text style={styles.itemText}>{friend.name}</Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.actionBtn,
+                      friend.hasControl ? styles.btnDanger : styles.btnPrimary,
+                    ]}
+                    onPress={() => toggleFriendControl(friend.id)}
+                  >
+                    <Text style={styles.badgeText}>
+                      {friend.hasControl ? "Revoke" : "Delegate"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              style={styles.submitButton}
+              onPress={handleProceedToDeezer}
+            >
+              <Text style={styles.submitButtonText}>
+                Confirm and start the radio
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.cancelButton}
+              onPress={() => setIsCreateModalOpen(false)}
+            >
+              <Text style={styles.cancelButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </SafeAreaView>
       </Modal>
-    </View>
+
+      {/* MODALE DE RECHERCHE DEEZER (Placée à la racine pour éviter les bugs d'affichage) */}
+      <DeezerSearchModal
+        visible={isDeezerModalOpen}
+        onClose={() => setIsDeezerModalOpen(false)}
+        onValidate={finalizePlaylist}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8F9FA" },
+  screen: { flex: 1, backgroundColor: "#08111F" },
+  topGlow: {
+    position: "absolute",
+    top: -100,
+    right: -100,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: "rgba(123, 97, 255, 0.2)",
+  },
+  bottomGlow: {
+    position: "absolute",
+    bottom: -120,
+    left: -100,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: "rgba(17, 196, 182, 0.16)",
+  },
   scrollContainer: {
     flexGrow: 1,
-    padding: 20,
-    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 36,
+    gap: 14,
   },
-  header: { marginTop: 40, marginBottom: 20 },
-  title: { fontSize: 28, fontWeight: "bold", color: "#212529" },
-  subtitle: { fontSize: 16, color: "#6C757D", marginTop: 5 },
-
-  createButton: {
-    backgroundColor: "#007AFF",
-    padding: 20,
-    borderRadius: 12,
+  headerCard: {
+    backgroundColor: "rgba(12, 20, 36, 0.96)",
+    borderRadius: 28,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+  },
+  kicker: {
+    color: "#8CC6FF",
+    textTransform: "uppercase",
+    letterSpacing: 1.4,
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 10,
+  },
+  title: {
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: "800",
+    color: "#F6F8FF",
+    marginBottom: 10,
+  },
+  subtitle: { fontSize: 15, lineHeight: 22, color: "#B8C1D9" },
+  primaryButton: {
+    backgroundColor: "#FF7A00",
+    padding: 16,
+    borderRadius: 16,
     alignItems: "center",
-    marginVertical: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 5,
-    elevation: 4,
+    marginTop: 4,
   },
-  createButtonText: { color: "white", fontSize: 18, fontWeight: "bold" },
-
-  playlistsSection: {
+  primaryButtonText: { color: "white", fontSize: 16, fontWeight: "800" },
+  sectionCard: {
+    backgroundColor: "rgba(12, 20, 36, 0.9)",
+    borderRadius: 24,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+  },
+  sectionHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 10,
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: "bold",
-    color: "#212529",
+    fontWeight: "800",
+    color: "#F6F8FF",
+  },
+  sectionLabel: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#D8DEF3",
     marginBottom: 10,
   },
+  helperText: { fontSize: 13, color: "#8CC6FF" },
   emptyStateText: {
-    color: "#6C757D",
+    color: "#8C92A4",
     fontSize: 14,
-    marginBottom: 8,
+    marginBottom: 4,
   },
   playlistCard: {
-    backgroundColor: "#FFFFFF",
-    padding: 14,
-    borderRadius: 10,
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    borderRadius: 16,
+    padding: 12,
     borderWidth: 1,
-    borderColor: "#E9ECEF",
-    marginBottom: 10,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    marginTop: 8,
   },
   playlistTitle: {
     fontSize: 16,
-    fontWeight: "600",
-    color: "#212529",
+    fontWeight: "700",
+    color: "#F6F8FF",
     marginBottom: 4,
   },
   playlistMeta: {
     fontSize: 13,
-    color: "#6C757D",
+    color: "#B8C1D9",
   },
-
-  secondaryMenu: { flex: 1, marginTop: 10 },
-  card: {
-    backgroundColor: "#FFFFFF",
-    padding: 15,
-    borderRadius: 10,
+  linkCard: {
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    borderRadius: 16,
+    padding: 14,
     borderWidth: 1,
-    borderColor: "#E9ECEF",
-    borderLeftWidth: 5,
-    borderLeftColor: "#6C757D",
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    marginTop: 6,
   },
   cardTitle: {
     fontSize: 16,
-    fontWeight: "bold",
-    color: "#212529",
+    fontWeight: "700",
+    color: "#F6F8FF",
     marginBottom: 5,
   },
-  cardDescription: { fontSize: 13, color: "#495057" },
-
+  cardDescription: { fontSize: 13, color: "#B8C1D9" },
   logoutButton: {
-    borderColor: "#DC3545",
+    borderColor: "rgba(255, 255, 255, 0.08)",
     borderWidth: 1,
     padding: 15,
-    borderRadius: 5,
+    borderRadius: 16,
     alignItems: "center",
-    marginTop: 30,
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
   },
-  logoutText: { color: "#DC3545", fontWeight: "bold" },
-
-  modalContainer: { padding: 20, backgroundColor: "#FFF", flexGrow: 1 },
+  logoutText: { color: "#8CC6FF", fontWeight: "800" },
+  modalScreen: {
+    flex: 1,
+    backgroundColor: "#08111F",
+  },
+  modalContainer: {
+    padding: 20,
+    backgroundColor: "#08111F",
+    flexGrow: 1,
+    gap: 14,
+  },
   modalTitle: {
     fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 20,
-    color: "#212529",
+    fontWeight: "800",
+    marginBottom: 6,
+    color: "#F6F8FF",
     textAlign: "center",
   },
   input: {
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
     borderWidth: 1,
-    borderColor: "#CED4DA",
-    borderRadius: 8,
-    padding: 12,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderRadius: 16,
+    padding: 14,
     fontSize: 16,
-    marginBottom: 20,
+    color: "#F6F8FF",
   },
   switchRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginVertical: 10,
+    marginVertical: 6,
   },
-  settingLabel: { fontSize: 16, fontWeight: "bold", color: "#212529" },
-  subSettingLabel: { fontSize: 14, color: "#495057" },
-
-  sectionBox: {
-    backgroundColor: "#F8F9FA",
-    padding: 15,
-    borderRadius: 8,
-    marginVertical: 10,
-    borderWidth: 1,
-    borderColor: "#E9ECEF",
-  },
-  sectionSubtitle: {
-    fontSize: 15,
-    fontWeight: "bold",
-    color: "#007AFF",
-    marginBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#E9ECEF",
-    paddingBottom: 5,
-  },
-
+  settingLabel: { fontSize: 14, fontWeight: "700", color: "#F6F8FF" },
   listHeader: {
     fontSize: 13,
-    fontWeight: "bold",
-    color: "#6C757D",
-    marginTop: 15,
-    marginBottom: 5,
+    fontWeight: "700",
+    color: "#8CC6FF",
+    marginTop: 12,
+    marginBottom: 6,
   },
   listItem: {
     flexDirection: "row",
@@ -435,27 +561,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#E9ECEF",
+    borderBottomColor: "rgba(255, 255, 255, 0.08)",
   },
-  itemText: { fontSize: 14, color: "#212529" },
-
-  badge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 4 },
+  itemText: { fontSize: 14, color: "#F6F8FF" },
+  badge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
   badgeActive: { backgroundColor: "#28A745" },
   badgeInactive: { backgroundColor: "#DC3545" },
-  badgeText: { color: "white", fontSize: 11, fontWeight: "bold" },
-
-  actionBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 4 },
-  btnPrimary: { backgroundColor: "#007AFF" },
+  badgeText: { color: "white", fontSize: 11, fontWeight: "700" },
+  actionBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  btnPrimary: { backgroundColor: "#FF7A00" },
   btnDanger: { backgroundColor: "#6C757D" },
-
   submitButton: {
-    backgroundColor: "#28A745",
+    backgroundColor: "#FF7A00",
     padding: 15,
-    borderRadius: 8,
+    borderRadius: 16,
     alignItems: "center",
-    marginTop: 30,
+    marginTop: 8,
   },
-  submitButtonText: { color: "white", fontSize: 16, fontWeight: "bold" },
-  cancelButton: { padding: 15, alignItems: "center", marginTop: 10 },
-  cancelButtonText: { color: "#6C757D", fontWeight: "600" },
+  submitButtonText: { color: "white", fontSize: 16, fontWeight: "800" },
+  cancelButton: { padding: 15, alignItems: "center", marginTop: 4 },
+  cancelButtonText: { color: "#8CC6FF", fontWeight: "700" },
 });
