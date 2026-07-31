@@ -30,7 +30,11 @@ export default function PlaylistDetailScreen() {
         const BACKEND_URL =
           process.env.EXPO_PUBLIC_API_URL || "http://localhost:3000";
 
-        const response = await fetch(`${BACKEND_URL}/api/playlists/${id}`);
+        const response = await fetch(`${BACKEND_URL}/api/playlists/${id}`, {
+  headers: {
+    'ngrok-skip-browser-warning': 'true'
+  }
+});
 
         if (!response.ok) {
           throw new Error("Playlist introuvable");

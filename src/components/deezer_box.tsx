@@ -30,7 +30,11 @@ export default function DeezerSearchModal({ visible, onClose, onValidate }: Deez
       // ⚠️ Si tu es sur un vrai téléphone, remplace localhost par l'IP de ton ordi (ex: 192.168.1.x)
       const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
       
-      const response = await fetch(`${BACKEND_URL}/api/search-music?q=${encodeURIComponent(searchQuery)}`);
+      const response = await fetch(`${BACKEND_URL}/api/search-music?q=${encodeURIComponent(searchQuery)}`, {
+  headers: {
+    'ngrok-skip-browser-warning': 'true'
+  }
+});
       
       if (!response.ok) {
         throw new Error(`Erreur serveur: ${response.status}`);

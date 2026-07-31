@@ -42,16 +42,22 @@ export default function Dashboard() {
 
   const [isCollaborative, setIsCollaborative] = useState(false);
   const [isPublic, setIsPublic] = useState(true);
+  const [restrictEditing, setRestrictEditing] = useState(false);
+
   useEffect(() => {
     const fetchPlaylists = async () => {
       try {
         const BACKEND_URL =
           process.env.EXPO_PUBLIC_API_URL || "http://localhost:3000";
-        const response = await fetch(`${BACKEND_URL}/api/playlists`);
+        const response = await fetch(`${BACKEND_URL}/api/playlists`, {
+          headers: {
+            'ngrok-skip-browser-warning': 'true'
+          }
+        });
 
         if (response.ok) {
           const data = await response.json();
-          setPlaylists(data); // On remplace la liste vide par les données de PostgreSQL
+          setPlaylists(data);
         }
       } catch (error) {
         console.error("Erreur de chargement des playlists :", error);
@@ -59,8 +65,7 @@ export default function Dashboard() {
     };
 
     fetchPlaylists();
-  }, []); // Le tableau vide [] signifie que ça s'exécute une seule fois au chargement
-  const [restrictEditing, setRestrictEditing] = useState(false);
+  }, []);
 
   const [devices, setDevices] = useState<Device[]>([
     { id: "dev-1", name: "Jean's iPhone 15", hasLicense: true },
@@ -108,15 +113,17 @@ export default function Dashboard() {
         process.env.EXPO_PUBLIC_API_URL || "http://localhost:3000";
 
       const response = await fetch(`${BACKEND_URL}/api/playlists`, {
-        method: "POST",
+        method: 'POST',
         headers: {
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
+          'ngrok-skip-browser-warning': 'true'
         },
         body: JSON.stringify(playlistData),
       });
 
       if (!response.ok) {
-        throw new Error(`Erreur HTTP: ${response.status}`);
+        const errorText = await response.text();
+        throw new Error(`${response.status} : ${errorText}`);
       }
 
       const result = await response.json();
@@ -140,9 +147,10 @@ export default function Dashboard() {
       setIsCollaborative(false);
       setIsPublic(true);
       setRestrictEditing(false);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Erreur lors de la création de la playlist :", error);
-      alert("Impossible de contacter le serveur pour sauvegarder la playlist.");
+      // L'alerte affichera exactement pourquoi le backend refuse la création
+      alert(`Échec de la création : ${error.message}`);
     }
   };
 
@@ -375,7 +383,7 @@ export default function Dashboard() {
         </SafeAreaView>
       </Modal>
 
-      {/* MODALE DE RECHERCHE DEEZER (Placée à la racine pour éviter les bugs d'affichage) */}
+      {/* MODALE DE RECHERCHE DEEZER */}
       <DeezerSearchModal
         visible={isDeezerModalOpen}
         onClose={() => setIsDeezerModalOpen(false)}
