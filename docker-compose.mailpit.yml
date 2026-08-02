@@ -1,0 +1,12 @@
+# Optional override when you want Mailpit instead of backend/.env SMTP settings.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.mailpit.yml --profile mailpit up --build -d
+
+services:
+  backend:
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_TLS: "false"
+      SMTP_USER: unused
+      SMTP_PASSWORD: unused
+      SMTP_FROM: "Music Room <noreply@localhost>"

@@ -25,15 +25,21 @@ impl Mailer {
             .parse()
             .map_err(|_| AuthErrorResponse::MailDeliveryFailed)?;
 
-        let creds = Credentials::new(config.smtp_user.clone(), config.smtp_password.clone());
-        let transport = AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&config.smtp_host)
-            .map_err(|e| {
-                tracing::error!(?e, "smtp relay setup failed");
-                AuthErrorResponse::MailDeliveryFailed
-            })?
-            .port(config.smtp_port)
-            .credentials(creds)
-            .build();
+        let transport = if config.smtp_tls {
+            let creds = Credentials::new(config.smtp_user.clone(), config.smtp_password.clone());
+            AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&config.smtp_host)
+                .map_err(|e| {
+                    tracing::error!(?e, "smtp relay setup failed");
+                    AuthErrorResponse::MailDeliveryFailed
+                })?
+                .port(config.smtp_port)
+                .credentials(creds)
+                .build()
+        } else {
+            AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(config.smtp_host.as_str())
+                .port(config.smtp_port)
+                .build()
+        };
 
         Ok(Self::Smtp { transport, from })
     }

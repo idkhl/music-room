@@ -55,4 +55,26 @@ describe("apiFetch", () => {
       new ApiError(403, "Forbidden"),
     );
   });
+
+  it("throws ApiError when the response body is not JSON", async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => "<!DOCTYPE html>",
+    }) as unknown as typeof fetch;
+
+    await expect(apiFetch("/auth/login")).rejects.toMatchObject({
+      status: 200,
+      message: expect.stringContaining("non-JSON"),
+    });
+  });
+
+  it("throws ApiError on network failure", async () => {
+    global.fetch = jest.fn().mockRejectedValue(new TypeError("Network failed"));
+
+    await expect(apiFetch("/auth/login")).rejects.toMatchObject({
+      status: 0,
+      message: expect.stringContaining("Cannot reach the backend"),
+    });
+  });
 });

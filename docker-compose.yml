@@ -1,0 +1,43 @@
+services:
+  mailpit:
+    profiles: ["mailpit"]
+    image: axllent/mailpit:v1.21
+    ports:
+      - "8025:8025"
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "3000:3000"
+    env_file:
+      - ./backend/.env
+    environment:
+      # Docker-only overrides (win over backend/.env)
+      DATABASE_URL: sqlite:/data/music_room.db?mode=rwc
+      BIND_ADDR: 0.0.0.0:3000
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+    volumes:
+      - backend-data:/data
+    depends_on:
+      mailpit:
+        condition: service_started
+        required: false
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-http://localhost:3000}
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  backend-data:

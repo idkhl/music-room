@@ -134,6 +134,41 @@ make test-all
 
 Subject requirement traceability: [`docs/SUBJECT_TEST_MATRIX.md`](docs/SUBJECT_TEST_MATRIX.md).
 
+## Docker
+
+Uses the same config as local dev: **`backend/.env`** (JWT, SMTP, Google, …).  
+Only the DB path is overridden inside the container (`/data/music_room.db`).
+
+```bash
+# backend/.env must exist (copy from backend/.env.example)
+make docker-up
+# or: docker compose up --build -d
+```
+
+| Service | URL |
+|---------|-----|
+| Web app | http://localhost:8080 |
+| API + Swagger | http://localhost:3000/docs |
+
+Verification emails go to your **real inbox** if `backend/.env` has your Gmail SMTP settings (same as `cargo run`).
+
+**Mailpit instead of real SMTP** (optional, catches mail locally):
+
+```bash
+make docker-up-mailpit
+# emails at http://localhost:8025
+```
+
+Stop: `make docker-down`
+
+**Physical device (Expo Go):** keep Docker running and point the app at your machine:
+
+```bash
+EXPO_PUBLIC_API_URL=http://<your-lan-ip>:3000 npx expo start -c
+```
+
+Google Sign-In still requires a native dev build; email/password works with Mailpit for verification tokens.
+
 - **Backend:** 29 integration tests in `backend/tests/` (auth, security, playlists, devices, events backend, journeys)
 - **Frontend:** Jest unit tests in `src/lib/__tests__/` (API client, session, Deezer helpers, playlist permissions)
 - **CI:** `.github/workflows/ci.yml` runs both on every push

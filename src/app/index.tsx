@@ -13,7 +13,7 @@ import {
 import * as authApi from "../lib/api/auth";
 import { ApiError } from "../lib/api/client";
 import { useAuth } from "../lib/auth/AuthContext";
-import { getGoogleIdToken } from "../lib/auth/google";
+import { getGoogleIdToken, isGoogleSignInAvailable } from "../lib/auth/google";
 
 const normalizeEmail = (value: string): string => value.trim().toLowerCase();
 
@@ -348,23 +348,27 @@ export default function Accueil() {
             </View>
           )}
 
-          <View style={styles.dividerContainer}>
-            <View style={styles.divider} />
-            <Text style={styles.dividerText}>OR</Text>
-            <View style={styles.divider} />
-          </View>
+          {isGoogleSignInAvailable() && (
+            <>
+              <View style={styles.dividerContainer}>
+                <View style={styles.divider} />
+                <Text style={styles.dividerText}>OR</Text>
+                <View style={styles.divider} />
+              </View>
 
-          <TouchableOpacity
-            style={[styles.socialButton, styles.googleButton]}
-            onPress={handleGoogleAuth}
-            disabled={isGoogleBusy}
-          >
-            {isGoogleBusy ? (
-              <ActivityIndicator color="white" />
-            ) : (
-              <Text style={styles.socialButtonText}>Continue with Google</Text>
-            )}
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.socialButton, styles.googleButton]}
+                onPress={handleGoogleAuth}
+                disabled={isGoogleBusy}
+              >
+                {isGoogleBusy ? (
+                  <ActivityIndicator color="white" />
+                ) : (
+                  <Text style={styles.socialButtonText}>Continue with Google</Text>
+                )}
+              </TouchableOpacity>
+            </>
+          )}
         </View>
 
         <View style={styles.featureGrid}>

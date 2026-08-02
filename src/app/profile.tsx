@@ -15,7 +15,7 @@ import * as authApi from "../lib/api/auth";
 import { ApiError } from "../lib/api/client";
 import * as userApi from "../lib/api/user";
 import { useAuth } from "../lib/auth/AuthContext";
-import { getGoogleIdToken } from "../lib/auth/google";
+import { getGoogleIdToken, isGoogleSignInAvailable } from "../lib/auth/google";
 
 const musicGenres = [
   "Pop",
@@ -254,28 +254,30 @@ export default function Profile() {
           </View>
         </View>
 
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Connected accounts</Text>
+        {isGoogleSignInAvailable() && (
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionTitle}>Connected accounts</Text>
 
-          <TouchableOpacity
-            style={[
-              styles.socialLinkButton,
-              user.google_linked ? styles.linked : styles.unlinked,
-            ]}
-            onPress={user.google_linked ? undefined : handleLinkGoogle}
-            disabled={user.google_linked || isGoogleBusy}
-          >
-            {isGoogleBusy ? (
-              <ActivityIndicator color="#F6F8FF" />
-            ) : (
-              <Text style={styles.socialLinkText}>
-                {user.google_linked
-                  ? "Google account linked"
-                  : "Link my Google account"}
-              </Text>
-            )}
-          </TouchableOpacity>
-        </View>
+            <TouchableOpacity
+              style={[
+                styles.socialLinkButton,
+                user.google_linked ? styles.linked : styles.unlinked,
+              ]}
+              onPress={user.google_linked ? undefined : handleLinkGoogle}
+              disabled={user.google_linked || isGoogleBusy}
+            >
+              {isGoogleBusy ? (
+                <ActivityIndicator color="#F6F8FF" />
+              ) : (
+                <Text style={styles.socialLinkText}>
+                  {user.google_linked
+                    ? "Google account linked"
+                    : "Link my Google account"}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
 
         {!!statusMessage && (
           <View style={styles.statusBanner}>

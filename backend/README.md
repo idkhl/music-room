@@ -29,8 +29,20 @@ cargo run
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` | Outbound mail (required when `MAIL_BACKEND=smtp`) |
 | `APP_BASE_URL` | Base URL embedded in verification/reset emails |
 | `BIND_ADDR` | Listen address (default `0.0.0.0:3000`) |
+| `SMTP_TLS` | `true` (default, STARTTLS) or `false` for plain SMTP (e.g. Mailpit in Docker) |
 
 Keep secrets in `.env` only (never commit them). Social login is **Google only** (no Facebook).
+
+## Docker
+
+From the repo root (reads **`backend/.env`** — same SMTP/JWT as `cargo run`):
+
+```bash
+docker compose up --build -d
+```
+
+See the root [`README.md`](../README.md#docker) for service URLs.  
+Optional Mailpit override: `docker compose -f docker-compose.yml -f docker-compose.mailpit.yml --profile mailpit up --build -d`
 
 ## Tests & CI
 

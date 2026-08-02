@@ -1,4 +1,4 @@
-.PHONY: install install-backend install-frontend backend frontend test-backend test-frontend test-journeys test-all typecheck bench clean
+.PHONY: install install-backend install-frontend backend frontend test-backend test-frontend test-journeys test-all typecheck bench clean docker-up docker-up-mailpit docker-down docker-logs docker-ps
 
 install: install-backend install-frontend
 
@@ -34,3 +34,18 @@ bench:
 clean:
 	cd backend && cargo clean
 	rm -rf node_modules
+
+docker-up:
+	docker compose up --build -d
+
+docker-up-mailpit:
+	docker compose -f docker-compose.yml -f docker-compose.mailpit.yml --profile mailpit up --build -d
+
+docker-down:
+	docker compose down
+
+docker-logs:
+	docker compose logs -f
+
+docker-ps:
+	docker compose ps

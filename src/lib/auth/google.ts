@@ -1,26 +1,16 @@
-import {
-  GoogleSignin,
-  isErrorWithCode,
-  isSuccessResponse,
-  statusCodes,
-} from "@react-native-google-signin/google-signin";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
 
 let configured = false;
 
-function ensureConfigured(): void {
-  if (configured) return;
-
-  const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
-  const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || undefined;
-
-  if (!webClientId) {
-    throw new Error(
-      "Google Sign-In is not configured. Set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in your .env (see .env.example).",
-    );
-  }
-
-  GoogleSignin.configure({ webClientId, iosClientId });
-  configured = true;
+/**
+ * Native Google Sign-In requires a dev build (`expo run:ios` / `run:android`).
+ * Expo Go and web do not ship the RNGoogleSignin native module.
+ */
+export function isGoogleSignInAvailable(): boolean {
+  if (Platform.OS === "web") return false;
+  if (Constants.appOwnership === "expo") return false;
+  return Platform.OS === "ios" || Platform.OS === "android";
 }
 
 /**
@@ -28,10 +18,40 @@ function ensureConfigured(): void {
  * expects (see backend/docs/FRONTEND_AUTH.md, Flow B).
  */
 export async function getGoogleIdToken(): Promise<string> {
-  ensureConfigured();
+  if (!isGoogleSignInAvailable()) {
+    throw new Error(
+      "Google Sign-In requires a development build (expo run:ios / run:android). Use email/password in Expo Go.",
+    );
+  }
+
+  const {
+    GoogleSignin,
+    isErrorWithCode,
+    isSuccessResponse,
+    statusCodes,
+  } = await import("@react-native-google-signin/google-signin");
+
+  if (!configured) {
+    const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+    const iosClientId =
+      process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || undefined;
+
+    if (!webClientId) {
+      throw new Error(
+        "Google Sign-In is not configured. Set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in your .env (see .env.example).",
+      );
+    }
+
+    GoogleSignin.configure({ webClientId, iosClientId });
+    configured = true;
+  }
 
   try {
-    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    if (Platform.OS === "android") {
+      await GoogleSignin.hasPlayServices({
+        showPlayServicesUpdateDialog: true,
+      });
+    }
     const response = await GoogleSignin.signIn();
 
     if (!isSuccessResponse(response) || !response.data.idToken) {

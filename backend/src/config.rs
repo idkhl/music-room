@@ -13,6 +13,8 @@ pub struct Config {
     pub smtp_from: String,
     pub app_base_url: String,
     pub bind_addr: String,
+    /// When false, use plain SMTP (e.g. Mailpit in Docker on port 1025).
+    pub smtp_tls: bool,
     /// `smtp` (default) or `memory` (no network, for tests)
     pub mail_backend: String,
     /// `live` (default) or `test` (`id_token` = `test:<sub>:<email>`)
@@ -73,6 +75,9 @@ impl Config {
             app_base_url: std::env::var("APP_BASE_URL")
                 .unwrap_or_else(|_| "http://localhost:3000".to_string()),
             bind_addr: std::env::var("BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".to_string()),
+            smtp_tls: std::env::var("SMTP_TLS")
+                .map(|v| v != "false" && v != "0")
+                .unwrap_or(true),
             mail_backend,
             google_verify_mode,
         })
@@ -90,6 +95,7 @@ impl Config {
             smtp_from: "Music Room <test@example.com>".to_string(),
             app_base_url: "http://localhost:3000".to_string(),
             bind_addr: "127.0.0.1:0".to_string(),
+            smtp_tls: true,
             mail_backend: "memory".to_string(),
             google_verify_mode: "test".to_string(),
         }

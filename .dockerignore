@@ -1,0 +1,11 @@
+node_modules
+.git
+.github
+.expo
+dist
+backend/target
+backend/.env
+backend/*.db
+*.md
+docs
+agent-transcripts
