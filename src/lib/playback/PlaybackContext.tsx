@@ -9,11 +9,13 @@ import React, {
   useState,
 } from "react";
 import { Alert, Linking } from "react-native";
+import * as devicesApi from "../api/devices";
 import { useAuth } from "../auth/AuthContext";
 import { fetchDeezerPreviewUrl, parseDeezerTrackId } from "../deezer";
 import type { PlaylistTrack } from "../types";
 
-const MINI_PLAYER_HEIGHT = 72;
+const MINI_PLAYER_HEIGHT = 92;
+const DEVICE_POLL_INTERVAL_MS = 2500;
 
 interface PlaybackContextValue {
   playlistId: string | null;
@@ -21,6 +23,7 @@ interface PlaybackContextValue {
   playingTrackId: string | null;
   loadingPreviewId: string | null;
   isQueuePlaying: boolean;
+  isPaused: boolean;
   currentTrackTitle: string | null;
   currentTrackArtist: string | null;
   isBarVisible: boolean;
@@ -42,6 +45,13 @@ interface PlaybackContextValue {
     tracks: PlaylistTrack[],
   ) => Promise<void>;
   stopPlayback: () => Promise<void>;
+  pausePlayback: () => Promise<void>;
+  resumePlayback: () => Promise<void>;
+  togglePause: () => Promise<void>;
+  skipToPrevious: () => Promise<void>;
+  skipToNext: () => Promise<void>;
+  /** Apply a remote device-control command (play / pause / next). */
+  applyControlCommand: (action: string) => Promise<void>;
 }
 
 const PlaybackContext = createContext<PlaybackContextValue | undefined>(
@@ -70,16 +80,25 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const isQueuePlayingRef = useRef(false);
   const tracksRef = useRef<PlaylistTrack[]>([]);
   const playlistIdRef = useRef<string | null>(null);
+  const playingTrackIdRef = useRef<string | null>(null);
+  const isPausedRef = useRef(false);
+  const appliedCommandRef = useRef<Record<string, string>>({});
+  const seededCommandsRef = useRef(false);
 
   const [playlistId, setPlaylistId] = useState<string | null>(null);
   const [playlistTitle, setPlaylistTitle] = useState<string | null>(null);
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
   const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
   const [isQueuePlaying, setIsQueuePlaying] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [currentTrackTitle, setCurrentTrackTitle] = useState<string | null>(null);
   const [currentTrackArtist, setCurrentTrackArtist] = useState<string | null>(
     null,
   );
+
+  useEffect(() => {
+    playingTrackIdRef.current = playingTrackId;
+  }, [playingTrackId]);
 
   useEffect(() => {
     void Audio.setAudioModeAsync({
@@ -90,6 +109,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isAuthenticated) {
+      seededCommandsRef.current = false;
+      appliedCommandRef.current = {};
       void stopPlaybackInternal(
         soundRef,
         isQueuePlayingRef,
@@ -106,6 +127,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, [isAuthenticated]);
 
   const stopPlayback = useCallback(async (): Promise<void> => {
+    isPausedRef.current = false;
+    setIsPaused(false);
     await stopPlaybackInternal(
       soundRef,
       isQueuePlayingRef,
@@ -119,6 +142,28 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       playlistIdRef,
     );
   }, []);
+
+  const pausePlayback = useCallback(async (): Promise<void> => {
+    if (!soundRef.current) return;
+    await soundRef.current.pauseAsync();
+    isPausedRef.current = true;
+    setIsPaused(true);
+  }, []);
+
+  const resumePlayback = useCallback(async (): Promise<void> => {
+    if (!soundRef.current) return;
+    await soundRef.current.playAsync();
+    isPausedRef.current = false;
+    setIsPaused(false);
+  }, []);
+
+  const togglePause = useCallback(async (): Promise<void> => {
+    if (isPausedRef.current) {
+      await resumePlayback();
+    } else {
+      await pausePlayback();
+    }
+  }, [pausePlayback, resumePlayback]);
 
   const playTrackAtIndex = useCallback(
     async (index: number): Promise<void> => {
@@ -161,6 +206,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         );
         soundRef.current = sound;
         setPlayingTrackId(track.id);
+        isPausedRef.current = false;
+        setIsPaused(false);
         sound.setOnPlaybackStatusUpdate((status) => {
           if (
             status.isLoaded &&
@@ -182,6 +229,50 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     },
     [stopPlayback],
   );
+
+  const skipToNext = useCallback(async (): Promise<void> => {
+    const list = tracksRef.current;
+    if (list.length === 0 || !playlistIdRef.current) return;
+
+    const currentId = playingTrackIdRef.current;
+    const index = currentId ? list.findIndex((track) => track.id === currentId) : -1;
+    const nextIndex = index >= 0 ? index + 1 : 0;
+
+    if (nextIndex >= list.length) {
+      await stopPlayback();
+      return;
+    }
+
+    isQueuePlayingRef.current = true;
+    setIsQueuePlaying(true);
+    isPausedRef.current = false;
+    setIsPaused(false);
+    await playTrackAtIndex(nextIndex);
+  }, [playTrackAtIndex, stopPlayback]);
+
+  const skipToPrevious = useCallback(async (): Promise<void> => {
+    const list = tracksRef.current;
+    if (list.length === 0 || !playlistIdRef.current) return;
+
+    const currentId = playingTrackIdRef.current;
+    const index = currentId ? list.findIndex((track) => track.id === currentId) : -1;
+
+    if (index <= 0) {
+      if (list.length === 0) return;
+      isQueuePlayingRef.current = true;
+      setIsQueuePlaying(true);
+      isPausedRef.current = false;
+      setIsPaused(false);
+      await playTrackAtIndex(0);
+      return;
+    }
+
+    isQueuePlayingRef.current = true;
+    setIsQueuePlaying(true);
+    isPausedRef.current = false;
+    setIsPaused(false);
+    await playTrackAtIndex(index - 1);
+  }, [playTrackAtIndex]);
 
   const beginSession = useCallback(
     (nextPlaylistId: string, nextPlaylistTitle: string, tracks: PlaylistTrack[]) => {
@@ -227,12 +318,20 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         playingTrackId === track.id &&
         playlistIdRef.current === nextPlaylistId
       ) {
-        await stopPlayback();
+        if (isPausedRef.current) {
+          await resumePlayback();
+        } else if (soundRef.current) {
+          await pausePlayback();
+        } else {
+          await stopPlayback();
+        }
         return;
       }
 
       await stopPlayback();
       beginSession(nextPlaylistId, nextPlaylistTitle, tracks);
+      isPausedRef.current = false;
+      setIsPaused(false);
 
       setLoadingPreviewId(track.id);
       setCurrentTrackTitle(track.title);
@@ -263,6 +362,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         );
         soundRef.current = sound;
         setPlayingTrackId(track.id);
+        isPausedRef.current = false;
+        setIsPaused(false);
         sound.setOnPlaybackStatusUpdate((status) => {
           if (status.isLoaded && status.didJustFinish) {
             void stopPlaybackInternal(
@@ -283,7 +384,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         await stopPlayback();
       }
     },
-    [beginSession, playingTrackId, stopPlayback],
+    [beginSession, pausePlayback, playingTrackId, resumePlayback, stopPlayback],
   );
 
   const togglePlaylistQueue = useCallback(
@@ -316,6 +417,87 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const applyControlCommand = useCallback(
+    async (action: string): Promise<void> => {
+      const normalized = action.trim().toLowerCase();
+      if (normalized === "pause") {
+        await pausePlayback();
+        return;
+      }
+
+      if (normalized === "play") {
+        if (soundRef.current && isPausedRef.current) {
+          await resumePlayback();
+          return;
+        }
+        if (soundRef.current) {
+          await soundRef.current.playAsync();
+          return;
+        }
+        if (tracksRef.current.length === 0 || !playlistIdRef.current) return;
+        isQueuePlayingRef.current = true;
+        setIsQueuePlaying(true);
+        const currentId = playingTrackIdRef.current;
+        const index = currentId
+          ? tracksRef.current.findIndex((track) => track.id === currentId)
+          : 0;
+        await playTrackAtIndex(index >= 0 ? index : 0);
+        return;
+      }
+
+      if (normalized === "next") {
+        await skipToNext();
+        return;
+      }
+
+      if (normalized === "previous" || normalized === "prev") {
+        await skipToPrevious();
+      }
+    },
+    [pausePlayback, playTrackAtIndex, resumePlayback, skipToNext, skipToPrevious],
+  );
+
+  // Apply delegated device commands globally (owner need not stay on Music Control).
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    let cancelled = false;
+
+    const pollOwnedDevices = async (): Promise<void> => {
+      try {
+        const owned = await devicesApi.listDevices();
+        if (cancelled) return;
+
+        if (!seededCommandsRef.current) {
+          for (const device of owned) {
+            if (!device.last_action || device.last_updated_at == null) continue;
+            appliedCommandRef.current[device.id] =
+              `${device.last_action}:${device.last_updated_at}`;
+          }
+          seededCommandsRef.current = true;
+          return;
+        }
+
+        for (const device of owned) {
+          if (!device.last_action || device.last_updated_at == null) continue;
+          const key = `${device.last_action}:${device.last_updated_at}`;
+          if (appliedCommandRef.current[device.id] === key) continue;
+          appliedCommandRef.current[device.id] = key;
+          await applyControlCommand(device.last_action);
+        }
+      } catch {
+        // Background poll — ignore transient network errors.
+      }
+    };
+
+    void pollOwnedDevices();
+    const interval = setInterval(() => void pollOwnedDevices(), DEVICE_POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [isAuthenticated, applyControlCommand]);
+
   const isBarVisible =
     !!playlistId &&
     (!!playingTrackId || !!loadingPreviewId || isQueuePlaying);
@@ -327,6 +509,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       playingTrackId,
       loadingPreviewId,
       isQueuePlaying,
+      isPaused,
       currentTrackTitle,
       currentTrackArtist,
       isBarVisible,
@@ -335,6 +518,12 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       playPreview,
       togglePlaylistQueue,
       stopPlayback,
+      pausePlayback,
+      resumePlayback,
+      togglePause,
+      skipToPrevious,
+      skipToNext,
+      applyControlCommand,
     }),
     [
       playlistId,
@@ -342,6 +531,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       playingTrackId,
       loadingPreviewId,
       isQueuePlaying,
+      isPaused,
       currentTrackTitle,
       currentTrackArtist,
       isBarVisible,
@@ -350,6 +540,12 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       playPreview,
       togglePlaylistQueue,
       stopPlayback,
+      pausePlayback,
+      resumePlayback,
+      togglePause,
+      skipToPrevious,
+      skipToNext,
+      applyControlCommand,
     ],
   );
 

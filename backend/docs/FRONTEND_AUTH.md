@@ -78,10 +78,10 @@ Content-Type: application/json
 }
 ```
 
-**200** → `{ "access_token", "token_type" }`  
-Also sends a verification email (SMTP). User is **not** fully usable for login until verified.
+**200** → `{ "message": "Registered. Check your email..." }`  
+Also sends a verification email (SMTP). **No JWT is issued** — the user must verify, then call `/auth/login`.
 
-> The returned JWT can be stored to show a “check your inbox” screen, but **`POST /auth/login` rejects unverified password accounts**.
+> Do **not** create a client session on register. Refreshing the app before verify+login must keep the user signed out.
 
 ### 2. Verify email
 
@@ -211,7 +211,7 @@ Then login with the new password.
 ## Quick integration checklist
 
 1. Configurable `API_BASE_URL` in the app.
-2. Persist `access_token` after register/login/google.
+2. Persist `access_token` after login/google only (not after register).
 3. Attach `Authorization: Bearer …` + device headers on API calls.
 4. Google Sign-In → `id_token` → `POST /auth/google`.
 5. Optional: link via `POST /auth/google/link`.

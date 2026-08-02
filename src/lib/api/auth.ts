@@ -4,8 +4,8 @@ import type { AccessTokenResponse, MessageResponse } from "../types";
 export function register(
   clientEmail: string,
   clientPassword: string,
-): Promise<AccessTokenResponse> {
-  return apiFetch<AccessTokenResponse>("/auth/register", {
+): Promise<MessageResponse> {
+  return apiFetch<MessageResponse>("/auth/register", {
     method: "POST",
     body: { client_email: clientEmail, client_password: clientPassword },
     auth: false,

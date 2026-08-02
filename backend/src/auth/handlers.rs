@@ -22,14 +22,14 @@ fn mailer(state: &AppState) -> Result<Mailer, AuthErrorResponse> {
     tag = "auth",
     request_body = LoginAndRegisterRequestBody,
     responses(
-        (status = 200, description = "Registered; verification email sent", body = AccessTokenResponseBody),
+        (status = 200, description = "Registered; verification email sent (no session yet)", body = MessageResponseBody),
         (status = 400, description = "Missing credentials or user exists", body = crate::error::ErrorBody)
     )
 )]
 pub async fn register_handler(
     State(state): State<AppState>,
     Json(payload): Json<LoginAndRegisterRequestBody>,
-) -> Result<Json<AccessTokenResponseBody>, AuthErrorResponse> {
+) -> Result<Json<MessageResponseBody>, AuthErrorResponse> {
     if payload.client_email.is_empty() || payload.client_password.is_empty() {
         return Err(AuthErrorResponse::MissingCredentials);
     }
@@ -53,8 +53,10 @@ pub async fn register_handler(
         .send_verification(&payload.client_email, &token, &state.config.app_base_url)
         .await?;
 
-    let access_token = issue_jwt(&payload.client_email, &state.coding_keys)?;
-    Ok(Json(AccessTokenResponseBody::bearer(access_token)))
+    // No JWT until email is verified and the user signs in via /auth/login.
+    Ok(Json(MessageResponseBody::new(
+        "Registered. Check your email for a verification token before signing in.",
+    )))
 }
 
 #[utoipa::path(

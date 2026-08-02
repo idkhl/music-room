@@ -486,10 +486,54 @@ impl SqlxService {
     pub async fn delete_playlist(&self,id:&str,owner:&str)->Result<(),AuthErrorResponse>{let r=sqlx::query("DELETE FROM playlists WHERE id=$1 AND owner_email=$2").bind(id).bind(owner).execute(&self.sqlite_pool).await?;if r.rows_affected()==0{return Err(AuthErrorResponse::Forbidden("Only owner may delete".into()))}sqlx::query("DELETE FROM playlist_tracks WHERE playlist_id=$1").bind(id).execute(&self.sqlite_pool).await?;Ok(())}
     pub async fn register_device(&self,owner:&str,name:&str,platform:Option<&str>,token:Option<&str>)->Result<DeviceRow,AuthErrorResponse>{let id=Uuid::new_v4().to_string();let now=Utc::now().timestamp();sqlx::query("INSERT INTO user_devices(id,owner_email,device_name,platform,license_token,created_at) VALUES($1,$2,$3,$4,$5,$6)").bind(&id).bind(owner).bind(name).bind(platform).bind(token).bind(now).execute(&self.sqlite_pool).await?;self.get_device(&id).await}
     pub async fn list_devices_for_owner(&self,owner:&str)->Result<Vec<DeviceRow>,AuthErrorResponse>{Ok(sqlx::query_as("SELECT * FROM user_devices WHERE owner_email=$1 ORDER BY created_at DESC").bind(owner).fetch_all(&self.sqlite_pool).await?)}
+    pub async fn list_devices_shared_with(&self, email: &str) -> Result<Vec<DeviceRow>, AuthErrorResponse> {
+        Ok(sqlx::query_as(
+            "SELECT d.* FROM user_devices d
+             INNER JOIN control_grants g ON g.device_id = d.id
+             WHERE g.grantee_email = $1 AND g.can_control = 1
+             ORDER BY d.created_at DESC",
+        )
+        .bind(email)
+        .fetch_all(&self.sqlite_pool)
+        .await?)
+    }
     pub async fn get_device(&self,id:&str)->Result<DeviceRow,AuthErrorResponse>{sqlx::query_as("SELECT * FROM user_devices WHERE id=$1").bind(id).fetch_optional(&self.sqlite_pool).await?.ok_or_else(||AuthErrorResponse::NotFound("Device not found".into()))}
     pub async fn delete_device(&self,id:&str,owner:&str)->Result<(),AuthErrorResponse>{let r=sqlx::query("DELETE FROM user_devices WHERE id=$1 AND owner_email=$2").bind(id).bind(owner).execute(&self.sqlite_pool).await?;if r.rows_affected()==0{return Err(AuthErrorResponse::Forbidden("Only owner may delete".into()))}Ok(())}
-    pub async fn grant_control(&self,id:&str,owner:&str,email:&str)->Result<(),AuthErrorResponse>{if self.get_device(id).await?.owner_email!=owner{return Err(AuthErrorResponse::Forbidden("Only owner may grant".into()))}sqlx::query("INSERT INTO control_grants VALUES($1,$2,1,$3) ON CONFLICT(device_id,grantee_email) DO UPDATE SET can_control=1").bind(id).bind(email).bind(Utc::now().timestamp()).execute(&self.sqlite_pool).await?;Ok(())}
-    pub async fn revoke_control(&self,id:&str,owner:&str,email:&str)->Result<(),AuthErrorResponse>{if self.get_device(id).await?.owner_email!=owner{return Err(AuthErrorResponse::Forbidden("Only owner may revoke".into()))}sqlx::query("DELETE FROM control_grants WHERE device_id=$1 AND grantee_email=$2").bind(id).bind(email).execute(&self.sqlite_pool).await?;Ok(())}
+    pub async fn grant_control(&self, id: &str, owner: &str, email: &str) -> Result<(), AuthErrorResponse> {
+        let email = email.trim().to_lowercase();
+        if email.is_empty() {
+            return Err(AuthErrorResponse::BadRequest("Email is required".into()));
+        }
+        if email == owner {
+            return Err(AuthErrorResponse::BadRequest("Cannot grant control to yourself".into()));
+        }
+        if self.get_device(id).await?.owner_email != owner {
+            return Err(AuthErrorResponse::Forbidden("Only owner may grant".into()));
+        }
+        self.get_user_by_email(&email).await?;
+        sqlx::query(
+            "INSERT INTO control_grants VALUES($1,$2,1,$3)
+             ON CONFLICT(device_id,grantee_email) DO UPDATE SET can_control=1",
+        )
+        .bind(id)
+        .bind(&email)
+        .bind(Utc::now().timestamp())
+        .execute(&self.sqlite_pool)
+        .await?;
+        Ok(())
+    }
+    pub async fn revoke_control(&self, id: &str, owner: &str, email: &str) -> Result<(), AuthErrorResponse> {
+        let email = email.trim().to_lowercase();
+        if self.get_device(id).await?.owner_email != owner {
+            return Err(AuthErrorResponse::Forbidden("Only owner may revoke".into()));
+        }
+        sqlx::query("DELETE FROM control_grants WHERE device_id=$1 AND grantee_email=$2")
+            .bind(id)
+            .bind(&email)
+            .execute(&self.sqlite_pool)
+            .await?;
+        Ok(())
+    }
     pub async fn list_grants(&self,id:&str)->Result<Vec<GrantRow>,AuthErrorResponse>{Ok(sqlx::query_as("SELECT grantee_email,can_control,created_at FROM control_grants WHERE device_id=$1").bind(id).fetch_all(&self.sqlite_pool).await?)}
     pub async fn can_control_device(&self,id:&str,email:&str)->Result<bool,AuthErrorResponse>{let d=self.get_device(id).await?;if d.owner_email==email{return Ok(true)}Ok(sqlx::query_scalar::<_,i64>("SELECT COUNT(*) FROM control_grants WHERE device_id=$1 AND grantee_email=$2 AND can_control=1").bind(id).bind(email).fetch_one(&self.sqlite_pool).await?>0)}
     pub async fn set_device_command(&self,id:&str,action:&str,value:Option<&str>)->Result<(),AuthErrorResponse>{sqlx::query("UPDATE user_devices SET last_action=$1,last_value=$2,last_updated_at=$3 WHERE id=$4").bind(action).bind(value).bind(Utc::now().timestamp()).bind(id).execute(&self.sqlite_pool).await?;Ok(())}

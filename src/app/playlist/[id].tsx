@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
+  Modal,
   SafeAreaView,
   StyleSheet,
   Text,
@@ -12,12 +12,14 @@ import {
   View,
 } from "react-native";
 import DeezerSearchModal from "../../components/deezer_box";
-import { MINI_PLAYER_HEIGHT } from "../../components/mini_player";
+import ScreenHeader from "../../components/screen_header";
 import { ApiError } from "../../lib/api/client";
 import * as playlistsApi from "../../lib/api/playlists";
 import { useAuth } from "../../lib/auth/AuthContext";
 import { deezerTrackExternalUri } from "../../lib/deezer";
+import { normalizeRouteParam } from "../../lib/navigation";
 import { usePlayback } from "../../lib/playback/PlaybackContext";
+import { usePlaybackBottomInset } from "../../lib/playback/usePlaybackBottomInset";
 import { canEditPlaylist } from "../../lib/playlists/permissions";
 import type { DeezerTrack, Playlist, PlaylistTrack } from "../../lib/types";
 
@@ -26,7 +28,8 @@ const POLL_INTERVAL_MS = 3000;
 const normalizeEmail = (value: string): string => value.trim().toLowerCase();
 
 export default function PlaylistDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string | string[] }>();
+  const playlistId = normalizeRouteParam(params.id);
   const router = useRouter();
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const {
@@ -35,7 +38,6 @@ export default function PlaylistDetailScreen() {
     playingTrackId: activePlayingTrackId,
     loadingPreviewId: activeLoadingPreviewId,
     isQueuePlaying: activeIsQueuePlaying,
-    isBarVisible,
     playPreview,
     togglePlaylistQueue,
     stopPlayback,
@@ -51,14 +53,17 @@ export default function PlaylistDetailScreen() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteMessage, setInviteMessage] = useState("");
   const [inviteIsError, setInviteIsError] = useState(false);
+  const [isInviting, setIsInviting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [loadErrorStatus, setLoadErrorStatus] = useState<number | null>(null);
+  const isMutatingRef = useRef(false);
 
-  const isThisPlaylistActive = !!id && isActivePlaylist(id);
+  const isThisPlaylistActive = !!playlistId && isActivePlaylist(playlistId);
   const playingTrackId = isThisPlaylistActive ? activePlayingTrackId : null;
   const loadingPreviewId = isThisPlaylistActive ? activeLoadingPreviewId : null;
   const isQueuePlaying = isThisPlaylistActive && activeIsQueuePlaying;
-  const bottomInset = isBarVisible ? MINI_PLAYER_HEIGHT + 12 : 0;
+  const bottomInset = usePlaybackBottomInset(20);
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
@@ -70,11 +75,11 @@ export default function PlaylistDetailScreen() {
     !!playlist && !!user && canEditPlaylist(playlist, user.email);
 
   const fetchPlaylist = useCallback(async () => {
-    if (!id) return;
+    if (!playlistId || isMutatingRef.current) return;
     try {
       const [meta, trackList] = await Promise.all([
-        playlistsApi.getPlaylist(id),
-        playlistsApi.listPlaylistTracks(id),
+        playlistsApi.getPlaylist(playlistId),
+        playlistsApi.listPlaylistTracks(playlistId),
       ]);
       setPlaylist(meta);
       setTracks(trackList);
@@ -82,33 +87,34 @@ export default function PlaylistDetailScreen() {
       setLoadErrorStatus(null);
     } catch (error) {
       setLoadError(
-        error instanceof ApiError ? error.message : "Could not load playlist.",
+        error instanceof ApiError ? error.message : "Impossible de charger la playlist.",
       );
       setLoadErrorStatus(error instanceof ApiError ? error.status : null);
     } finally {
       setIsLoading(false);
     }
-  }, [id]);
+  }, [playlistId]);
 
   useEffect(() => {
-    if (!isAuthenticated || !id) return;
+    if (!isAuthenticated || !playlistId) return;
     fetchPlaylist();
     const interval = setInterval(fetchPlaylist, POLL_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [isAuthenticated, id, fetchPlaylist]);
+  }, [isAuthenticated, playlistId, fetchPlaylist]);
 
   useEffect(() => {
-    if (!id || !playlist) return;
-    syncPlaylistTracks(id, playlist.title, tracks);
-  }, [id, playlist, tracks, syncPlaylistTracks]);
+    if (!playlistId || !playlist) return;
+    syncPlaylistTracks(playlistId, playlist.title, tracks);
+  }, [playlistId, playlist, tracks, syncPlaylistTracks]);
 
   const handleAddTracks = async (selected: DeezerTrack[]): Promise<void> => {
-    if (!id) return;
+    if (!playlistId) return;
     setIsSearchOpen(false);
     setActionError("");
+    isMutatingRef.current = true;
     try {
       for (const track of selected) {
-        await playlistsApi.addPlaylistTrack(id, {
+        await playlistsApi.addPlaylistTrack(playlistId, {
           title: track.title,
           artist: track.artist?.name ?? null,
           external_uri: deezerTrackExternalUri(track),
@@ -117,25 +123,30 @@ export default function PlaylistDetailScreen() {
       await fetchPlaylist();
     } catch (error) {
       setActionError(
-        error instanceof ApiError ? error.message : "Could not add track.",
+        error instanceof ApiError ? error.message : "Impossible d'ajouter le morceau.",
       );
+    } finally {
+      isMutatingRef.current = false;
     }
   };
 
   const handleRemoveTrack = async (trackId: string): Promise<void> => {
-    if (!id) return;
+    if (!playlistId) return;
+    isMutatingRef.current = true;
     try {
-      await playlistsApi.removePlaylistTrack(id, trackId);
+      await playlistsApi.removePlaylistTrack(playlistId, trackId);
       await fetchPlaylist();
     } catch (error) {
       setActionError(
-        error instanceof ApiError ? error.message : "Could not remove track.",
+        error instanceof ApiError ? error.message : "Impossible de retirer le morceau.",
       );
+    } finally {
+      isMutatingRef.current = false;
     }
   };
 
   const moveTrack = async (index: number, direction: -1 | 1): Promise<void> => {
-    if (!id) return;
+    if (!playlistId) return;
     const targetIndex = index + direction;
     if (targetIndex < 0 || targetIndex >= tracks.length) return;
 
@@ -145,54 +156,48 @@ export default function PlaylistDetailScreen() {
       reordered[index],
     ];
     setTracks(reordered);
+    isMutatingRef.current = true;
 
     try {
       await playlistsApi.reorderPlaylistTracks(
-        id,
+        playlistId,
         reordered.map((t) => t.id),
       );
     } catch (error) {
       setActionError(
-        error instanceof ApiError ? error.message : "Could not reorder tracks.",
+        error instanceof ApiError ? error.message : "Impossible de réordonner.",
       );
       fetchPlaylist();
+    } finally {
+      isMutatingRef.current = false;
     }
   };
 
-  const handleDeletePlaylist = (): void => {
-    if (!id) return;
-    Alert.alert(
-      "Delete playlist",
-      `Delete "${playlist?.title}"? This cannot be undone.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            setIsDeleting(true);
-            try {
-              if (isActivePlaylist(id)) {
-                await stopPlayback();
-              }
-              await playlistsApi.deletePlaylist(id);
-              router.replace("/dashboard");
-            } catch (error) {
-              setActionError(
-                error instanceof ApiError
-                  ? error.message
-                  : "Could not delete playlist.",
-              );
-              setIsDeleting(false);
-            }
-          },
-        },
-      ],
-    );
+  const confirmDeletePlaylist = async (): Promise<void> => {
+    if (!playlistId) return;
+    setShowDeleteConfirm(false);
+    isMutatingRef.current = true;
+    setIsDeleting(true);
+    setActionError("");
+    try {
+      if (isActivePlaylist(playlistId)) {
+        await stopPlayback();
+      }
+      await playlistsApi.deletePlaylist(playlistId);
+      router.replace("/dashboard");
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError
+          ? error.message
+          : "Impossible de supprimer la playlist.",
+      );
+      setIsDeleting(false);
+      isMutatingRef.current = false;
+    }
   };
 
   const handleInvite = async (): Promise<void> => {
-    if (!id) return;
+    if (!playlistId) return;
 
     const email = normalizeEmail(inviteEmail);
     if (!email) {
@@ -207,7 +212,8 @@ export default function PlaylistDetailScreen() {
     }
 
     try {
-      await playlistsApi.invitePlaylist(id, email);
+      setIsInviting(true);
+      await playlistsApi.invitePlaylist(playlistId, email);
       setInviteIsError(false);
       setInviteMessage(`${email} a été invité(e) sur cette playlist.`);
       setInviteEmail("");
@@ -230,6 +236,8 @@ export default function PlaylistDetailScreen() {
       } else {
         setInviteMessage("Impossible d'envoyer l'invitation.");
       }
+    } finally {
+      setIsInviting(false);
     }
   };
 
@@ -245,23 +253,23 @@ export default function PlaylistDetailScreen() {
     const isForbidden = loadErrorStatus === 403;
     const isNotFound = loadErrorStatus === 404;
     return (
-      <View style={styles.centerContainer}>
-        <Text style={styles.errorTitle}>
-          {isForbidden
-            ? "You don't have access to this playlist"
-            : isNotFound
-              ? "Playlist not found"
-              : "Could not load this playlist"}
-        </Text>
-        <Text style={styles.errorText}>
-          {isForbidden
-            ? "This playlist is private. Ask the owner to invite you, or make sure you're signed in with the right account."
-            : loadError || "Something went wrong. Please try again."}
-        </Text>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backButtonText}>Back</Text>
-        </TouchableOpacity>
-      </View>
+      <SafeAreaView style={styles.screen}>
+        <ScreenHeader />
+        <View style={styles.centerContainer}>
+          <Text style={styles.errorTitle}>
+            {isForbidden
+              ? "Accès refusé à cette playlist"
+              : isNotFound
+                ? "Playlist introuvable"
+                : "Impossible de charger la playlist"}
+          </Text>
+          <Text style={styles.errorText}>
+            {isForbidden
+              ? "Cette playlist est privée. Demande une invitation au propriétaire ou vérifie ton compte."
+              : loadError || "Une erreur est survenue. Veuillez réessayer."}
+          </Text>
+        </View>
+      </SafeAreaView>
     );
   }
 
@@ -269,37 +277,39 @@ export default function PlaylistDetailScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
+      <ScreenHeader compact />
       <View style={styles.header}>
-        <View style={styles.headerTopRow}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backLink}>
-            <Text style={styles.backButtonText}>← Back</Text>
-          </TouchableOpacity>
+        <View style={styles.titleRow}>
+          <Text style={styles.title} numberOfLines={2}>
+            {playlist.title}
+          </Text>
           {isOwner && (
             <TouchableOpacity
-              onPress={handleDeletePlaylist}
               style={styles.deletePlaylistButton}
+              onPress={() => setShowDeleteConfirm(true)}
               disabled={isDeleting}
             >
               {isDeleting ? (
                 <ActivityIndicator size="small" color="#FF8686" />
               ) : (
-                <Text style={styles.deletePlaylistButtonText}>Delete playlist</Text>
+                <Text style={styles.deletePlaylistButtonText}>Supprimer</Text>
               )}
             </TouchableOpacity>
           )}
         </View>
-        <Text style={styles.title}>{playlist.title}</Text>
         <Text style={styles.subtitle}>
-          {tracks.length} track{tracks.length === 1 ? "" : "s"} •{" "}
-          {playlist.visibility === "public" ? "Public" : "Private"} •{" "}
-          {playlist.license === "everyone" ? "Everyone can edit" : "Invited editors only"}
+          {tracks.length} morceau{tracks.length === 1 ? "" : "x"} •{" "}
+          {playlist.visibility === "public" ? "Publique" : "Privée"} •{" "}
+          {playlist.license === "everyone"
+            ? "Tout le monde peut éditer"
+            : "Éditeurs invités uniquement"}
         </Text>
 
         {isOwner && (
           <View style={styles.inviteRow}>
             <TextInput
               style={styles.inviteInput}
-              placeholder="Invite by email..."
+              placeholder="Inviter par e-mail..."
               placeholderTextColor="#8C92A4"
               autoCapitalize="none"
               keyboardType="email-address"
@@ -312,8 +322,16 @@ export default function PlaylistDetailScreen() {
                 }
               }}
             />
-            <TouchableOpacity style={styles.inviteButton} onPress={handleInvite}>
-              <Text style={styles.inviteButtonText}>Invite</Text>
+            <TouchableOpacity
+              style={styles.inviteButton}
+              onPress={handleInvite}
+              disabled={isInviting}
+            >
+              {isInviting ? (
+                <ActivityIndicator size="small" color="#08111F" />
+              ) : (
+                <Text style={styles.inviteButtonText}>Inviter</Text>
+              )}
             </TouchableOpacity>
           </View>
         )}
@@ -332,7 +350,7 @@ export default function PlaylistDetailScreen() {
                 isQueuePlaying && styles.playAllButtonActive,
               ]}
               onPress={() =>
-                void togglePlaylistQueue(id, playlist.title, tracks)
+                void togglePlaylistQueue(playlistId!, playlist.title, tracks)
               }
               disabled={!!loadingPreviewId && isQueuePlaying}
             >
@@ -345,7 +363,8 @@ export default function PlaylistDetailScreen() {
               )}
             </TouchableOpacity>
             <Text style={styles.playAllHint}>
-              Enchaîne les extraits Deezer (~30 s par morceau).
+              Enchaîne les extraits Deezer (~30 s par morceau). Pause, précédent
+              et suivant se contrôlent depuis la barre en bas.
             </Text>
           </View>
         )}
@@ -359,13 +378,15 @@ export default function PlaylistDetailScreen() {
           { paddingBottom: 20 + bottomInset },
         ]}
         ListEmptyComponent={
-          <Text style={styles.emptyText}>No tracks yet. Add some from Deezer.</Text>
+          <Text style={styles.emptyText}>
+            Aucun morceau. Ajoute-en depuis Deezer.
+          </Text>
         }
         renderItem={({ item, index }) => {
           const isPlaying = playingTrackId === item.id;
           const isResolvingPreview = loadingPreviewId === item.id;
           return (
-            <View style={styles.trackCard}>
+            <View style={[styles.trackCard, isPlaying && styles.trackCardActive]}>
               <View style={styles.trackInfo}>
                 <Text style={styles.trackTitle} numberOfLines={1}>
                   {item.title}
@@ -377,19 +398,29 @@ export default function PlaylistDetailScreen() {
                 )}
               </View>
 
-              <TouchableOpacity
-                style={[styles.playButton, isPlaying && styles.playingButton]}
-                onPress={() =>
-                  void playPreview(id, playlist.title, tracks, item)
-                }
-                disabled={isResolvingPreview}
-              >
-                {isResolvingPreview ? (
-                  <ActivityIndicator size="small" color="#F6F8FF" />
-                ) : (
-                  <Text style={styles.playButtonText}>{isPlaying ? "⏸" : "▶"}</Text>
-                )}
-              </TouchableOpacity>
+              {isPlaying ? (
+                <View style={[styles.playButton, styles.playingButton]}>
+                  {isResolvingPreview ? (
+                    <ActivityIndicator size="small" color="#F6F8FF" />
+                  ) : (
+                    <Text style={styles.playButtonText}>♫</Text>
+                  )}
+                </View>
+              ) : (
+                <TouchableOpacity
+                  style={styles.playButton}
+                  onPress={() =>
+                    void playPreview(playlistId!, playlist.title, tracks, item)
+                  }
+                  disabled={isResolvingPreview}
+                >
+                  {isResolvingPreview ? (
+                    <ActivityIndicator size="small" color="#F6F8FF" />
+                  ) : (
+                    <Text style={styles.playButtonText}>▶</Text>
+                  )}
+                </TouchableOpacity>
+              )}
 
               {canEdit && (
                 <>
@@ -425,7 +456,7 @@ export default function PlaylistDetailScreen() {
           style={[styles.addTrackButton, { marginBottom: 20 + bottomInset }]}
           onPress={() => setIsSearchOpen(true)}
         >
-          <Text style={styles.addTrackButtonText}>Add tracks from Deezer</Text>
+          <Text style={styles.addTrackButtonText}>Ajouter depuis Deezer</Text>
         </TouchableOpacity>
       )}
 
@@ -434,6 +465,41 @@ export default function PlaylistDetailScreen() {
         onClose={() => setIsSearchOpen(false)}
         onValidate={handleAddTracks}
       />
+
+      <Modal
+        visible={showDeleteConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDeleteConfirm(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Supprimer la playlist</Text>
+            <Text style={styles.modalMessage}>
+              Supprimer « {playlist.title} » ? Cette action est irréversible.
+            </Text>
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancelButton}
+                onPress={() => setShowDeleteConfirm(false)}
+              >
+                <Text style={styles.modalCancelText}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalDeleteButton}
+                onPress={() => void confirmDeletePlaylist()}
+                disabled={isDeleting}
+              >
+                {isDeleting ? (
+                  <ActivityIndicator color="white" />
+                ) : (
+                  <Text style={styles.modalDeleteText}>Supprimer</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -449,15 +515,18 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   header: {
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    paddingBottom: 16,
     borderBottomWidth: 1,
     borderBottomColor: "rgba(255, 255, 255, 0.08)",
     gap: 6,
   },
-  headerTopRow: {
+  titleRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
   },
   backLink: { marginBottom: 6 },
   backButton: {
@@ -468,13 +537,14 @@ const styles = StyleSheet.create({
   },
   backButtonText: { color: "#8CC6FF", fontSize: 16, fontWeight: "700" },
   deletePlaylistButton: {
+    flexShrink: 0,
     backgroundColor: "rgba(255, 60, 60, 0.14)",
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
   deletePlaylistButtonText: { color: "#FF8686", fontSize: 13, fontWeight: "700" },
-  title: { fontSize: 30, fontWeight: "800", color: "#F6F8FF" },
+  title: { flex: 1, fontSize: 28, fontWeight: "800", color: "#F6F8FF" },
   subtitle: { fontSize: 14, color: "#B8C1D9" },
   helperText: { fontSize: 13, color: "#8CC6FF", marginTop: 4 },
   errorTitle: {
@@ -528,6 +598,10 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.08)",
     gap: 8,
   },
+  trackCardActive: {
+    borderColor: "rgba(255, 122, 0, 0.45)",
+    backgroundColor: "rgba(255, 122, 0, 0.08)",
+  },
   trackInfo: { flex: 1 },
   trackTitle: { fontSize: 16, fontWeight: "700", color: "#F6F8FF" },
   trackArtist: { fontSize: 14, color: "#B8C1D9", marginTop: 2 },
@@ -567,4 +641,40 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   addTrackButtonText: { color: "white", fontWeight: "800", fontSize: 16 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#0C1424",
+    borderRadius: 20,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.1)",
+    gap: 12,
+  },
+  modalTitle: { color: "#F6F8FF", fontSize: 20, fontWeight: "800" },
+  modalMessage: { color: "#B8C1D9", fontSize: 15, lineHeight: 22 },
+  modalActions: { flexDirection: "row", gap: 10, marginTop: 8 },
+  modalCancelButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+  },
+  modalCancelText: { color: "#8CC6FF", fontWeight: "700" },
+  modalDeleteButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+    backgroundColor: "#FF8686",
+  },
+  modalDeleteText: { color: "white", fontWeight: "800" },
 });

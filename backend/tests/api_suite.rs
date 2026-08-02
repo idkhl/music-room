@@ -33,7 +33,11 @@ async fn auth_register_verify_login_and_unverified_rejected() {
     )
     .await;
     assert_eq!(status, 200, "{body}");
-    let _reg_token = access_token(&body);
+    assert!(
+        body.get("access_token").is_none(),
+        "register must not issue a session JWT: {body}"
+    );
+    assert!(body["message"].as_str().unwrap_or("").contains("Registered"));
 
     let (status, body) = request(
         &t.app,
@@ -563,6 +567,18 @@ async fn devices_control_delegation() {
     )
     .await;
     assert_eq!(status, 403, "non-owner should not list grants: {body}");
+
+    let (status, body) = request(
+        &t.app,
+        "GET",
+        "/devices/shared",
+        None,
+        Some(&friend),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body.as_array().unwrap().len(), 1);
+    assert_eq!(body[0]["id"], device_id);
 
     let (status, body) = request(
         &t.app,

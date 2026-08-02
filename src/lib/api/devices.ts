@@ -20,6 +20,10 @@ export function listDevices(): Promise<Device[]> {
   return apiFetch<Device[]>("/devices");
 }
 
+export function listSharedDevices(): Promise<Device[]> {
+  return apiFetch<Device[]>("/devices/shared");
+}
+
 export function deleteDevice(id: string): Promise<MessageResponse> {
   return apiFetch<MessageResponse>(`/devices/${id}`, { method: "DELETE" });
 }

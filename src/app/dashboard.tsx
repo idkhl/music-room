@@ -15,6 +15,7 @@ import {
 import { ApiError } from "../lib/api/client";
 import * as playlistsApi from "../lib/api/playlists";
 import { useAuth } from "../lib/auth/AuthContext";
+import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 import type { Playlist } from "../lib/types";
 
 const POLL_INTERVAL_MS = 4000;
@@ -34,6 +35,7 @@ export default function Dashboard() {
   const [restrictEditing, setRestrictEditing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState("");
+  const bottomInset = usePlaybackBottomInset();
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
@@ -48,7 +50,9 @@ export default function Dashboard() {
       setLoadError("");
     } catch (error) {
       setLoadError(
-        error instanceof ApiError ? error.message : "Could not load playlists.",
+        error instanceof ApiError
+          ? error.message
+          : "Impossible de charger les playlists.",
       );
     } finally {
       setIsLoadingPlaylists(false);
@@ -65,7 +69,7 @@ export default function Dashboard() {
   const handleCreatePlaylist = async (): Promise<void> => {
     const title = playlistTitle.trim();
     if (!title) {
-      setCreateError("Please enter a name for the playlist.");
+      setCreateError("Veuillez saisir un nom pour la playlist.");
       return;
     }
 
@@ -86,7 +90,9 @@ export default function Dashboard() {
       router.push(`/playlist/${playlist.id}`);
     } catch (error) {
       setCreateError(
-        error instanceof ApiError ? error.message : "Could not create playlist.",
+        error instanceof ApiError
+          ? error.message
+          : "Impossible de créer la playlist.",
       );
     } finally {
       setIsCreating(false);
@@ -112,14 +118,19 @@ export default function Dashboard() {
       <View style={styles.bottomGlow} />
 
       <ScrollView
-        contentContainerStyle={styles.scrollContainer}
+        contentContainerStyle={[
+          styles.scrollContainer,
+          { paddingBottom: bottomInset },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerCard}>
-          <Text style={styles.kicker}>Dashboard</Text>
-          <Text style={styles.title}>Your music control center</Text>
+          <Text style={styles.kicker}>Tableau de bord</Text>
+          <Text style={styles.title}>Votre centre de contrôle musical</Text>
           <Text style={styles.subtitle}>
-            {user ? `Signed in as ${user.email}` : "Manage your Music Room."}
+            {user
+              ? `Connecté(e) en tant que ${user.email}`
+              : "Gérez votre Music Room."}
           </Text>
         </View>
 
@@ -127,7 +138,7 @@ export default function Dashboard() {
           style={styles.primaryButton}
           onPress={() => setIsCreateModalOpen(true)}
         >
-          <Text style={styles.primaryButtonText}>Create a playlist</Text>
+          <Text style={styles.primaryButtonText}>Créer une playlist</Text>
         </TouchableOpacity>
 
         <View style={styles.sectionCard}>
@@ -142,7 +153,7 @@ export default function Dashboard() {
             <Text style={styles.errorText}>{loadError}</Text>
           ) : playlists.length === 0 ? (
             <Text style={styles.emptyStateText}>
-              Your playlists will appear here.
+              Vos playlists apparaîtront ici.
             </Text>
           ) : (
             playlists.map((playlist) => (
@@ -153,15 +164,15 @@ export default function Dashboard() {
               >
                 <Text style={styles.playlistTitle}>{playlist.title}</Text>
                 <Text style={styles.playlistMeta}>
-                  {playlist.visibility === "public" ? "Public" : "Private"}
+                  {playlist.visibility === "public" ? "Publique" : "Privée"}
                   {" • "}
                   {playlist.license === "everyone"
-                    ? "Everyone can edit"
-                    : "Invited editors only"}
+                    ? "Tout le monde peut modifier"
+                    : "Éditeurs invités uniquement"}
                   {" • "}
                   {playlist.owner_email === user?.email
-                    ? "Owner"
-                    : `by ${playlist.owner_email}`}
+                    ? "Propriétaire"
+                    : `par ${playlist.owner_email}`}
                 </Text>
               </TouchableOpacity>
             ))
@@ -169,14 +180,15 @@ export default function Dashboard() {
         </View>
 
         <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Quick actions</Text>
+          <Text style={styles.sectionTitle}>Actions rapides</Text>
           <TouchableOpacity
             style={styles.linkCard}
             onPress={() => router.push("/profile")}
           >
-            <Text style={styles.cardTitle}>My Profile & Preferences</Text>
+            <Text style={styles.cardTitle}>Mon profil et mes préférences</Text>
             <Text style={styles.cardDescription}>
-              Manage your private and public information and your music tastes.
+              Gérez vos informations privées et publiques ainsi que vos goûts
+              musicaux.
             </Text>
           </TouchableOpacity>
 
@@ -184,9 +196,10 @@ export default function Dashboard() {
             style={styles.linkCard}
             onPress={() => router.push("/music_control")}
           >
-            <Text style={styles.cardTitle}>Music Control Delegation</Text>
+            <Text style={styles.cardTitle}>Délégation du contrôle musical</Text>
             <Text style={styles.cardDescription}>
-              Register devices and delegate playback control to friends.
+              Enregistrez des appareils et déléguez le contrôle de lecture à vos
+              amis.
             </Text>
           </TouchableOpacity>
 
@@ -194,15 +207,16 @@ export default function Dashboard() {
             style={styles.linkCard}
             onPress={() => router.push("/friends")}
           >
-            <Text style={styles.cardTitle}>Friends</Text>
+            <Text style={styles.cardTitle}>Amis</Text>
             <Text style={styles.cardDescription}>
-              Send and accept friend requests, and see who you're connected to.
+              Envoyez et acceptez des demandes d'amitié, et voyez avec qui vous
+              êtes connecté(e).
             </Text>
           </TouchableOpacity>
         </View>
 
         <TouchableOpacity style={styles.logoutButton} onPress={handleSignOut}>
-          <Text style={styles.logoutText}>Sign out</Text>
+          <Text style={styles.logoutText}>Se déconnecter</Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -217,21 +231,21 @@ export default function Dashboard() {
             contentContainerStyle={styles.modalContainer}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={styles.modalTitle}>Create a new playlist</Text>
+            <Text style={styles.modalTitle}>Créer une nouvelle playlist</Text>
 
             <TextInput
               style={styles.input}
-              placeholder="Your playlist name..."
+              placeholder="Nom de votre playlist..."
               placeholderTextColor="#8C92A4"
               value={playlistTitle}
               onChangeText={setPlaylistTitle}
             />
 
             <View style={styles.sectionCard}>
-              <Text style={styles.sectionLabel}>Playlist visibility</Text>
+              <Text style={styles.sectionLabel}>Visibilité de la playlist</Text>
               <View style={styles.switchRow}>
                 <Text style={styles.settingLabel}>
-                  Visibility: {isPublic ? "Public" : "Private"}
+                  Visibilité : {isPublic ? "Publique" : "Privée"}
                 </Text>
                 <Switch
                   value={isPublic}
@@ -243,8 +257,8 @@ export default function Dashboard() {
 
               <View style={styles.switchRow}>
                 <Text style={styles.settingLabel}>
-                  Editing rights:{" "}
-                  {restrictEditing ? "Invited only" : "Everyone"}
+                  Droits d'édition :{" "}
+                  {restrictEditing ? "Invités uniquement" : "Tout le monde"}
                 </Text>
                 <Switch
                   value={restrictEditing}
@@ -265,7 +279,7 @@ export default function Dashboard() {
               {isCreating ? (
                 <ActivityIndicator color="white" />
               ) : (
-                <Text style={styles.submitButtonText}>Create playlist</Text>
+                <Text style={styles.submitButtonText}>Créer la playlist</Text>
               )}
             </TouchableOpacity>
 
@@ -273,7 +287,7 @@ export default function Dashboard() {
               style={styles.cancelButton}
               onPress={() => setIsCreateModalOpen(false)}
             >
-              <Text style={styles.cancelButtonText}>Cancel</Text>
+              <Text style={styles.cancelButtonText}>Annuler</Text>
             </TouchableOpacity>
           </ScrollView>
         </SafeAreaView>
@@ -307,7 +321,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 20,
     paddingTop: 20,
-    paddingBottom: 36,
     gap: 14,
   },
   headerCard: {

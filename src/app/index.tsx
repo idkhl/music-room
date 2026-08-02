@@ -52,7 +52,7 @@ export default function Accueil() {
   const describeError = (error: unknown): string => {
     if (error instanceof ApiError) return error.message;
     if (error instanceof Error) return error.message;
-    return "Something went wrong. Please try again.";
+    return "Une erreur est survenue. Veuillez réessayer.";
   };
 
   const handleAuthSubmit = async (): Promise<void> => {
@@ -60,7 +60,7 @@ export default function Accueil() {
     const normalizedPassword = password.trim();
 
     if (!normalizedEmail || !normalizedPassword) {
-      setStatusMessage("Please enter an email and password.");
+      setStatusMessage("Veuillez saisir une adresse e-mail et un mot de passe.");
       return;
     }
 
@@ -75,7 +75,7 @@ export default function Accueil() {
         await register(normalizedEmail, normalizedPassword);
         setPendingVerificationEmail(normalizedEmail);
         setStatusMessage(
-          "Account created. Check your inbox for a verification email, then enter the token below.",
+          "Compte créé. Consultez votre boîte de réception pour l'e-mail de vérification, puis saisissez le jeton ci-dessous.",
         );
         setIsLogin(true);
       }
@@ -83,7 +83,7 @@ export default function Accueil() {
       if (error instanceof ApiError && error.status === 403) {
         setPendingVerificationEmail(normalizedEmail);
         setStatusMessage(
-          "Email verification required. Enter your verification token below.",
+          "Vérification de l'e-mail requise. Saisissez votre jeton de vérification ci-dessous.",
         );
       } else {
         setStatusMessage(describeError(error));
@@ -95,13 +95,13 @@ export default function Accueil() {
 
   const handleConfirmEmail = async (): Promise<void> => {
     if (!verificationToken.trim()) {
-      setStatusMessage("Enter the verification token from your email.");
+      setStatusMessage("Saisissez le jeton de vérification reçu par e-mail.");
       return;
     }
 
     try {
       await authApi.verifyEmail(verificationToken.trim());
-      setStatusMessage("Email verified. You can now sign in.");
+      setStatusMessage("E-mail vérifié. Vous pouvez maintenant vous connecter.");
       setPendingVerificationEmail("");
       setVerificationToken("");
     } catch (error) {
@@ -113,7 +113,7 @@ export default function Accueil() {
     if (!pendingVerificationEmail) return;
     try {
       await authApi.resendVerification(pendingVerificationEmail);
-      setStatusMessage("Verification email resent.");
+      setStatusMessage("E-mail de vérification renvoyé.");
     } catch (error) {
       setStatusMessage(describeError(error));
     }
@@ -122,14 +122,14 @@ export default function Accueil() {
   const handleForgotPassword = async (): Promise<void> => {
     const normalizedEmail = normalizeEmail(email);
     if (!normalizedEmail) {
-      setStatusMessage("Enter your email to receive a reset token.");
+      setStatusMessage("Saisissez votre adresse e-mail pour recevoir un jeton de réinitialisation.");
       return;
     }
 
     try {
       await authApi.forgotPassword(normalizedEmail);
       setResetEmailSent(true);
-      setStatusMessage("If that account exists, a reset email was sent.");
+      setStatusMessage("Si ce compte existe, un e-mail de réinitialisation a été envoyé.");
     } catch (error) {
       setStatusMessage(describeError(error));
     }
@@ -139,14 +139,14 @@ export default function Accueil() {
     const safePassword = newPassword.trim();
     if (!resetToken.trim() || safePassword.length < 6) {
       setStatusMessage(
-        "Enter the reset token and a new password (6+ characters).",
+        "Saisissez le jeton de réinitialisation et un nouveau mot de passe (6 caractères minimum).",
       );
       return;
     }
 
     try {
       await authApi.resetPassword(resetToken.trim(), safePassword);
-      setStatusMessage("Password updated. Sign in with the new password.");
+      setStatusMessage("Mot de passe mis à jour. Connectez-vous avec le nouveau mot de passe.");
       setShowForgotPassword(false);
       setResetEmailSent(false);
       setResetToken("");
@@ -190,10 +190,10 @@ export default function Accueil() {
       >
         <View style={styles.heroCard}>
           <Text style={styles.kicker}>Music Room</Text>
-          <Text style={styles.title}>Your backstage for shared listening.</Text>
+          <Text style={styles.title}>Vos coulisses pour l'écoute partagée.</Text>
           <Text style={styles.heroText}>
-            Sign in to manage playlists, control sessions, and keep your music
-            identity in one place.
+            Connectez-vous pour gérer vos playlists, contrôler les sessions et
+            centraliser votre identité musicale.
           </Text>
         </View>
 
@@ -206,7 +206,7 @@ export default function Accueil() {
               ]}
               onPress={() => setIsLogin(true)}
             >
-              <Text style={styles.buttonText}>Sign in</Text>
+              <Text style={styles.buttonText}>Se connecter</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -216,17 +216,17 @@ export default function Accueil() {
               ]}
               onPress={() => setIsLogin(false)}
             >
-              <Text style={styles.buttonText}>Sign up</Text>
+              <Text style={styles.buttonText}>S'inscrire</Text>
             </TouchableOpacity>
           </View>
 
           <Text style={styles.subtitle}>
-            {isLogin ? "Sign in to your account" : "Create a new account"}
+            {isLogin ? "Connectez-vous à votre compte" : "Créer un nouveau compte"}
           </Text>
 
           <TextInput
             style={styles.input}
-            placeholder="Enter your email"
+            placeholder="Saisissez votre adresse e-mail"
             placeholderTextColor="#8C92A4"
             keyboardType="email-address"
             autoCapitalize="none"
@@ -237,7 +237,7 @@ export default function Accueil() {
 
           <TextInput
             style={styles.input}
-            placeholder="Password"
+            placeholder="Mot de passe"
             placeholderTextColor="#8C92A4"
             secureTextEntry={true}
             autoComplete="password"
@@ -250,7 +250,7 @@ export default function Accueil() {
               style={styles.forgotPasswordContainer}
               onPress={() => setShowForgotPassword((v) => !v)}
             >
-              <Text style={styles.forgotPasswordText}>Forgot password?</Text>
+              <Text style={styles.forgotPasswordText}>Mot de passe oublié ?</Text>
             </TouchableOpacity>
           )}
 
@@ -266,7 +266,7 @@ export default function Accueil() {
               <ActivityIndicator color="white" />
             ) : (
               <Text style={styles.submitButtonText}>
-                {isLogin ? "Sign in" : "Create account"}
+                {isLogin ? "Se connecter" : "Créer un compte"}
               </Text>
             )}
           </TouchableOpacity>
@@ -280,11 +280,14 @@ export default function Accueil() {
           {!!pendingVerificationEmail && (
             <View style={styles.resetContainer}>
               <Text style={styles.resetTitle}>
-                Verify {pendingVerificationEmail}
+                Vérifier {pendingVerificationEmail}
+              </Text>
+              <Text style={styles.resetHint}>
+                Saisissez le code reçu dans l'e-mail de confirmation.
               </Text>
               <TextInput
                 style={styles.input}
-                placeholder="Verification token"
+                placeholder="Code reçu par e-mail"
                 placeholderTextColor="#8C92A4"
                 autoCapitalize="none"
                 value={verificationToken}
@@ -294,34 +297,43 @@ export default function Accueil() {
                 style={styles.secondaryButton}
                 onPress={handleConfirmEmail}
               >
-                <Text style={styles.secondaryButtonText}>Confirm email</Text>
+                <Text style={styles.secondaryButtonText}>Confirmer l'e-mail</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.linkButton}
                 onPress={handleResendVerification}
               >
-                <Text style={styles.linkButtonText}>Resend verification email</Text>
+                <Text style={styles.linkButtonText}>Renvoyer l'e-mail de vérification</Text>
               </TouchableOpacity>
             </View>
           )}
 
           {showForgotPassword && (
             <View style={styles.resetContainer}>
-              <Text style={styles.resetTitle}>Reset your password</Text>
+              <Text style={styles.resetTitle}>Réinitialiser votre mot de passe</Text>
               {!resetEmailSent ? (
-                <TouchableOpacity
-                  style={styles.secondaryButton}
-                  onPress={handleForgotPassword}
-                >
-                  <Text style={styles.secondaryButtonText}>
-                    Send reset email
+                <>
+                  <Text style={styles.resetHint}>
+                    Nous vous enverrons un code par e-mail pour choisir un
+                    nouveau mot de passe.
                   </Text>
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.secondaryButton}
+                    onPress={handleForgotPassword}
+                  >
+                    <Text style={styles.secondaryButtonText}>
+                      Envoyer l'e-mail de réinitialisation
+                    </Text>
+                  </TouchableOpacity>
+                </>
               ) : (
                 <>
+                  <Text style={styles.resetHint}>
+                    Saisissez le code reçu dans l'e-mail de réinitialisation.
+                  </Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="Reset token"
+                    placeholder="Code reçu par e-mail"
                     placeholderTextColor="#8C92A4"
                     autoCapitalize="none"
                     value={resetToken}
@@ -329,7 +341,7 @@ export default function Accueil() {
                   />
                   <TextInput
                     style={styles.input}
-                    placeholder="New password"
+                    placeholder="Nouveau mot de passe"
                     placeholderTextColor="#8C92A4"
                     secureTextEntry={true}
                     value={newPassword}
@@ -340,7 +352,7 @@ export default function Accueil() {
                     onPress={handleResetPassword}
                   >
                     <Text style={styles.secondaryButtonText}>
-                      Update password
+                      Mettre à jour le mot de passe
                     </Text>
                   </TouchableOpacity>
                 </>
@@ -352,7 +364,7 @@ export default function Accueil() {
             <>
               <View style={styles.dividerContainer}>
                 <View style={styles.divider} />
-                <Text style={styles.dividerText}>OR</Text>
+                <Text style={styles.dividerText}>OU</Text>
                 <View style={styles.divider} />
               </View>
 
@@ -364,7 +376,7 @@ export default function Accueil() {
                 {isGoogleBusy ? (
                   <ActivityIndicator color="white" />
                 ) : (
-                  <Text style={styles.socialButtonText}>Continue with Google</Text>
+                  <Text style={styles.socialButtonText}>Continuer avec Google</Text>
                 )}
               </TouchableOpacity>
             </>
@@ -375,13 +387,13 @@ export default function Accueil() {
           <View style={styles.featureCard}>
             <Text style={styles.featureTitle}>Playlists</Text>
             <Text style={styles.featureText}>
-              Build and share sessions that feel like a live set.
+              Créez et partagez des sessions comme un live.
             </Text>
           </View>
           <View style={styles.featureCard}>
-            <Text style={styles.featureTitle}>Control</Text>
+            <Text style={styles.featureTitle}>Contrôle</Text>
             <Text style={styles.featureText}>
-              Delegate devices and guest access without losing the vibe.
+              Déléguez les appareils et l'accès invité sans perdre l'ambiance.
             </Text>
           </View>
         </View>
@@ -535,6 +547,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     fontSize: 14,
     fontWeight: "600",
+  },
+  resetHint: {
+    color: "#B8C1D9",
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 10,
   },
   dividerContainer: {
     flexDirection: "row",

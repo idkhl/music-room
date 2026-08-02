@@ -35,7 +35,7 @@ use utoipa::{Modify, OpenApi};
         patch_me_handler, get_user_handler, friend_request_handler, friend_accept_handler, list_friends_handler,
         create_event_handler, list_events_handler, get_event_handler, invite_event_handler, suggest_track_handler, get_event_playlist_handler, vote_track_handler, unvote_track_handler, delete_event_handler,
         create_playlist_handler, list_playlists_handler, get_playlist_handler, invite_playlist_handler, add_track_handler, list_playlist_tracks_handler, remove_track_handler, reorder_tracks_handler, delete_playlist_handler,
-        register_device_handler, list_devices_handler, delete_device_handler, grant_control_handler, revoke_control_handler, list_grants_handler, command_device_handler, get_device_state_handler,
+        register_device_handler, list_devices_handler, list_shared_devices_handler, delete_device_handler, grant_control_handler, revoke_control_handler, list_grants_handler, command_device_handler, get_device_state_handler,
     ),
     components(schemas(
         LoginAndRegisterRequestBody,

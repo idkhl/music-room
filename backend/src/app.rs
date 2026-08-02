@@ -5,7 +5,11 @@ use crate::auth::handlers::{
     verify_email_handler,
 };
 use crate::deezer::handlers::{deezer_search_handler, deezer_track_handler};
-use crate::devices::handlers::*;
+use crate::devices::handlers::{
+    command_device_handler, delete_device_handler, get_device_state_handler, grant_control_handler,
+    list_devices_handler, list_grants_handler, list_shared_devices_handler, register_device_handler,
+    revoke_control_handler,
+};
 use crate::events::handlers::*;
 use crate::middleware;
 use crate::openapi::ApiDoc;
@@ -70,6 +74,7 @@ pub fn build_router(state: AppState) -> Router {
             "/devices",
             post(register_device_handler).get(list_devices_handler),
         )
+        .route("/devices/shared", get(list_shared_devices_handler))
         .route("/devices/{id}", delete(delete_device_handler))
         .route(
             "/devices/{id}/grants",

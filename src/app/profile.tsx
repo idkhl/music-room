@@ -11,26 +11,28 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import ScreenHeader from "../components/screen_header";
 import * as authApi from "../lib/api/auth";
 import { ApiError } from "../lib/api/client";
 import * as userApi from "../lib/api/user";
 import { useAuth } from "../lib/auth/AuthContext";
 import { getGoogleIdToken, isGoogleSignInAvailable } from "../lib/auth/google";
+import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 
 const musicGenres = [
   "Pop",
   "Rock",
   "Hip-Hop / Rap",
   "R&B / Soul",
-  "Electronic / Dance",
+  "Électronique / Dance",
   "Jazz",
-  "Classical",
+  "Classique",
   "Country",
   "Blues",
   "Folk",
   "Metal",
   "Reggae",
-  "Latin",
+  "Latine",
 ];
 
 function parseGenres(value: string | null): string[] {
@@ -45,6 +47,7 @@ function parseGenres(value: string | null): string[] {
 
 export default function Profile() {
   const router = useRouter();
+  const playbackBottomInset = usePlaybackBottomInset(36);
   const { user, isAuthenticated, isLoading: isAuthLoading, refreshUser } =
     useAuth();
 
@@ -81,7 +84,7 @@ export default function Profile() {
   const describeError = (error: unknown): string => {
     if (error instanceof ApiError) return error.message;
     if (error instanceof Error) return error.message;
-    return "Something went wrong. Please try again.";
+    return "Une erreur s'est produite. Veuillez réessayer.";
   };
 
   const handleSaveProfile = async (): Promise<void> => {
@@ -97,7 +100,7 @@ export default function Profile() {
         music_preferences: JSON.stringify(musicPrefs),
       });
       await refreshUser();
-      setStatusMessage("Profile saved.");
+      setStatusMessage("Profil enregistré.");
     } catch (error) {
       setStatusMessage(describeError(error));
     } finally {
@@ -112,7 +115,7 @@ export default function Profile() {
       const idToken = await getGoogleIdToken();
       await authApi.googleLink(idToken);
       await refreshUser();
-      setStatusMessage("Google account linked.");
+      setStatusMessage("Compte Google associé.");
     } catch (error) {
       setStatusMessage(describeError(error));
     } finally {
@@ -132,9 +135,13 @@ export default function Profile() {
     <SafeAreaView style={styles.screen}>
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
+      <ScreenHeader title="Profil" />
 
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          { paddingBottom: playbackBottomInset },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerCard}>
@@ -147,32 +154,34 @@ export default function Profile() {
               </Text>
             </View>
           )}
-          <Text style={styles.kicker}>Profile</Text>
-          <Text style={styles.title}>Tune your identity and sharing.</Text>
+          <Text style={styles.kicker}>Profil</Text>
+          <Text style={styles.title}>
+            Personnalisez votre identité et votre partage.
+          </Text>
           <Text style={styles.subtitle}>{user.email}</Text>
           {!user.email_verified && (
             <Text style={styles.warningText}>
-              Your email is not verified yet.
+              Votre e-mail n'est pas encore vérifié.
             </Text>
           )}
         </View>
 
         <View style={styles.sectionCard}>
           <Text style={styles.sectionLabel}>
-            Public information (visible to everyone)
+            Informations publiques (visibles par tous)
           </Text>
           <TextInput
             style={styles.input}
             value={displayName}
             onChangeText={setDisplayName}
-            placeholder="Display name"
+            placeholder="Nom affiché"
             placeholderTextColor="#8C92A4"
           />
           <TextInput
             style={[styles.input, styles.inputSpacing]}
             value={avatarUrl}
             onChangeText={setAvatarUrl}
-            placeholder="Avatar image URL"
+            placeholder="URL de l'image d'avatar"
             placeholderTextColor="#8C92A4"
             autoCapitalize="none"
             keyboardType="url"
@@ -180,25 +189,27 @@ export default function Profile() {
         </View>
 
         <View style={styles.sectionCard}>
-          <Text style={styles.sectionLabel}>Friends-only information</Text>
+          <Text style={styles.sectionLabel}>
+            Informations réservées aux amis
+          </Text>
           <TextInput
             style={styles.input}
             value={bioFriends}
             onChangeText={setBioFriends}
-            placeholder="Information shared only with friends..."
+            placeholder="Informations partagées uniquement avec vos amis..."
             placeholderTextColor="#8C92A4"
           />
         </View>
 
         <View style={styles.sectionCard}>
           <Text style={styles.sectionLabel}>
-            Private information (strictly personal)
+            Informations privées (strictement personnelles)
           </Text>
           <TextInput
             style={styles.input}
             value={phone}
             onChangeText={setPhone}
-            placeholder="Phone number"
+            placeholder="Numéro de téléphone"
             keyboardType="phone-pad"
             placeholderTextColor="#8C92A4"
           />
@@ -206,16 +217,16 @@ export default function Profile() {
             style={[styles.input, styles.inputSpacing]}
             value={privateNotes}
             onChangeText={setPrivateNotes}
-            placeholder="Private notes (only visible to you)"
+            placeholder="Notes privées (visibles uniquement par vous)"
             placeholderTextColor="#8C92A4"
             multiline
           />
         </View>
 
         <View style={styles.sectionCard}>
-          <Text style={styles.sectionLabel}>Music preferences</Text>
+          <Text style={styles.sectionLabel}>Préférences musicales</Text>
           <Text style={styles.helperText}>
-            Select one or more genres from the list below.
+            Sélectionnez un ou plusieurs genres dans la liste ci-dessous.
           </Text>
           <View style={styles.genreGrid}>
             {musicGenres.map((genre) => {
@@ -256,7 +267,7 @@ export default function Profile() {
 
         {isGoogleSignInAvailable() && (
           <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Connected accounts</Text>
+            <Text style={styles.sectionTitle}>Comptes connectés</Text>
 
             <TouchableOpacity
               style={[
@@ -271,8 +282,8 @@ export default function Profile() {
               ) : (
                 <Text style={styles.socialLinkText}>
                   {user.google_linked
-                    ? "Google account linked"
-                    : "Link my Google account"}
+                    ? "Compte Google associé"
+                    : "Associer mon compte Google"}
                 </Text>
               )}
             </TouchableOpacity>
@@ -293,7 +304,7 @@ export default function Profile() {
           {isSaving ? (
             <ActivityIndicator color="white" />
           ) : (
-            <Text style={styles.buttonText}>Save changes</Text>
+            <Text style={styles.buttonText}>Enregistrer les modifications</Text>
           )}
         </TouchableOpacity>
 
@@ -301,14 +312,7 @@ export default function Profile() {
           style={styles.backButton}
           onPress={() => router.push("/friends")}
         >
-          <Text style={styles.backButtonText}>Manage friends</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
-          <Text style={styles.backButtonText}>Back</Text>
+          <Text style={styles.backButtonText}>Gérer les amis</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -340,7 +344,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 20,
     paddingTop: 20,
-    paddingBottom: 36,
     gap: 14,
   },
   headerCard: {

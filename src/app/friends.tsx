@@ -10,9 +10,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import ScreenHeader from "../components/screen_header";
 import { ApiError } from "../lib/api/client";
 import * as userApi from "../lib/api/user";
 import { useAuth } from "../lib/auth/AuthContext";
+import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 import type { Friendship } from "../lib/types";
 
 const POLL_INTERVAL_MS = 4000;
@@ -20,6 +22,7 @@ const POLL_INTERVAL_MS = 4000;
 export default function Friends() {
   const router = useRouter();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const bottomInset = usePlaybackBottomInset();
 
   const [friendships, setFriendships] = useState<Friendship[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -38,7 +41,7 @@ export default function Friends() {
 
   const describeError = (error: unknown): string => {
     if (error instanceof ApiError) return error.message;
-    return "Something went wrong. Please try again.";
+    return "Une erreur est survenue. Veuillez réessayer.";
   };
 
   const fetchFriends = useCallback(async () => {
@@ -68,7 +71,7 @@ export default function Friends() {
     setStatusMessage("");
     try {
       await userApi.sendFriendRequest(email);
-      setStatusMessage(`Friend request sent to ${email}.`);
+      setStatusMessage(`Demande d'amitié envoyée à ${email}.`);
       setRequestEmail("");
       await fetchFriends();
     } catch (error) {
@@ -109,22 +112,32 @@ export default function Friends() {
 
   return (
     <SafeAreaView style={styles.screen}>
+      <View style={styles.topGlow} />
+      <View style={styles.bottomGlow} />
+      <ScreenHeader title="Amis" />
+
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.scrollContainer,
+          { paddingBottom: bottomInset },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.title}>Friends</Text>
-        <Text style={styles.subtitle}>
-          Friends can see your friends-only profile info, and can be
-          delegated playlist or device control.
-        </Text>
+        <View style={styles.headerCard}>
+          <Text style={styles.kicker}>Amis</Text>
+          <Text style={styles.title}>Vos connexions</Text>
+          <Text style={styles.subtitle}>
+            Les amis peuvent voir vos informations de profil réservées aux amis,
+            et recevoir la délégation du contrôle de playlists ou d'appareils.
+          </Text>
+        </View>
 
         <View style={styles.sectionCard}>
-          <Text style={styles.sectionLabel}>Add a friend</Text>
+          <Text style={styles.sectionLabel}>Ajouter un ami</Text>
           <View style={styles.requestRow}>
             <TextInput
               style={styles.input}
-              placeholder="Friend's email"
+              placeholder="E-mail de l'ami"
               placeholderTextColor="#8C92A4"
               autoCapitalize="none"
               keyboardType="email-address"
@@ -139,7 +152,7 @@ export default function Friends() {
               {isSendingRequest ? (
                 <ActivityIndicator color="white" />
               ) : (
-                <Text style={styles.requestButtonText}>Send</Text>
+                <Text style={styles.requestButtonText}>Envoyer</Text>
               )}
             </TouchableOpacity>
           </View>
@@ -157,7 +170,7 @@ export default function Friends() {
             {incoming.length > 0 && (
               <View style={styles.sectionCard}>
                 <Text style={styles.sectionLabel}>
-                  Requests waiting for you
+                  Demandes en attente
                 </Text>
                 {incoming.map((f) => (
                   <View key={f.email} style={styles.friendRow}>
@@ -170,7 +183,7 @@ export default function Friends() {
                       {busyEmail === f.email ? (
                         <ActivityIndicator color="white" size="small" />
                       ) : (
-                        <Text style={styles.acceptButtonText}>Accept</Text>
+                        <Text style={styles.acceptButtonText}>Accepter</Text>
                       )}
                     </TouchableOpacity>
                   </View>
@@ -180,11 +193,11 @@ export default function Friends() {
 
             {outgoing.length > 0 && (
               <View style={styles.sectionCard}>
-                <Text style={styles.sectionLabel}>Sent requests</Text>
+                <Text style={styles.sectionLabel}>Demandes envoyées</Text>
                 {outgoing.map((f) => (
                   <View key={f.email} style={styles.friendRow}>
                     <Text style={styles.friendEmail}>{f.email}</Text>
-                    <Text style={styles.pendingText}>Pending</Text>
+                    <Text style={styles.pendingText}>En attente</Text>
                   </View>
                 ))}
               </View>
@@ -192,11 +205,11 @@ export default function Friends() {
 
             <View style={styles.sectionCard}>
               <Text style={styles.sectionLabel}>
-                Your friends ({accepted.length})
+                Vos amis ({accepted.length})
               </Text>
               {accepted.length === 0 ? (
                 <Text style={styles.emptyText}>
-                  No friends yet — send a request above.
+                  Pas encore d'amis — envoyez une demande ci-dessus.
                 </Text>
               ) : (
                 accepted.map((f) => (
@@ -208,13 +221,6 @@ export default function Friends() {
             </View>
           </>
         )}
-
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
-          <Text style={styles.backButtonText}>Back to Dashboard</Text>
-        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -223,13 +229,57 @@ export default function Friends() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#08111F" },
   centered: { alignItems: "center", justifyContent: "center" },
-  container: { padding: 20, paddingTop: 24, gap: 14 },
-  title: { fontSize: 26, fontWeight: "800", color: "#F6F8FF" },
-  subtitle: { fontSize: 14, color: "#B8C1D9", lineHeight: 20 },
+  topGlow: {
+    position: "absolute",
+    top: -100,
+    right: -100,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: "rgba(123, 97, 255, 0.2)",
+  },
+  bottomGlow: {
+    position: "absolute",
+    bottom: -120,
+    left: -100,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: "rgba(17, 196, 182, 0.16)",
+  },
+  scrollContainer: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    gap: 14,
+  },
+  headerCard: {
+    backgroundColor: "rgba(12, 20, 36, 0.96)",
+    borderRadius: 28,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+  },
+  kicker: {
+    color: "#8CC6FF",
+    textTransform: "uppercase",
+    letterSpacing: 1.4,
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 10,
+  },
+  title: {
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: "800",
+    color: "#F6F8FF",
+    marginBottom: 10,
+  },
+  subtitle: { fontSize: 15, lineHeight: 22, color: "#B8C1D9" },
   sectionCard: {
     backgroundColor: "rgba(12, 20, 36, 0.9)",
-    borderRadius: 20,
-    padding: 16,
+    borderRadius: 24,
+    padding: 18,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.08)",
     gap: 8,

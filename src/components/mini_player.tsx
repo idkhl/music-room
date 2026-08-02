@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import {
   ActivityIndicator,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -21,8 +22,12 @@ export default function MiniPlayer() {
     currentTrackTitle,
     currentTrackArtist,
     isQueuePlaying,
+    isPaused,
     loadingPreviewId,
     isBarVisible,
+    togglePause,
+    skipToPrevious,
+    skipToNext,
     stopPlayback,
   } = usePlayback();
 
@@ -32,39 +37,86 @@ export default function MiniPlayer() {
     ? `Playlist · ${playlistTitle ?? "Lecture en cours"}`
     : (playlistTitle ?? "Playlist");
 
+  const isPlayingNow = !isPaused && !loadingPreviewId;
+
   return (
     <View
-      style={[styles.container, { paddingBottom: Math.max(insets.bottom, 8) }]}
+      style={[
+        styles.wrapper,
+        { paddingBottom: Math.max(insets.bottom, 10) },
+        Platform.OS === "web"
+          ? ({ boxShadow: "0 -4px 24px rgba(255, 122, 0, 0.18)" } as object)
+          : null,
+      ]}
     >
-      <TouchableOpacity
-        style={styles.mainTap}
-        onPress={() => router.push(`/playlist/${playlistId}`)}
-        activeOpacity={0.85}
-      >
-        <View style={styles.textBlock}>
-          {loadingPreviewId ? (
-            <ActivityIndicator size="small" color="#FF7A00" />
-          ) : (
-            <>
-              <Text style={styles.trackTitle} numberOfLines={1}>
-                {currentTrackTitle ?? "Chargement…"}
-              </Text>
-              <Text style={styles.subtitle} numberOfLines={1}>
-                {currentTrackArtist ? `${currentTrackArtist} · ` : ""}
-                {subtitle}
-              </Text>
-            </>
-          )}
-        </View>
-      </TouchableOpacity>
+      <View style={styles.accentBar} />
 
-      <TouchableOpacity
-        style={styles.stopButton}
-        onPress={() => void stopPlayback()}
-        accessibilityLabel="Arrêter la lecture"
-      >
-        <Text style={styles.stopButtonText}>⏹</Text>
-      </TouchableOpacity>
+      <View style={styles.container}>
+        <TouchableOpacity
+          style={styles.mainTap}
+          onPress={() => router.push(`/playlist/${playlistId}`)}
+          activeOpacity={0.85}
+        >
+          <View style={[styles.artwork, isPlayingNow && styles.artworkActive]}>
+            {loadingPreviewId ? (
+              <ActivityIndicator size="small" color="#FF7A00" />
+            ) : (
+              <Text style={styles.artworkIcon}>{isPaused ? "⏸" : "♫"}</Text>
+            )}
+          </View>
+
+          <View style={styles.textBlock}>
+            <View style={styles.titleRow}>
+              <Text style={styles.nowPlayingBadge}>En lecture</Text>
+            </View>
+            <Text style={styles.trackTitle} numberOfLines={1}>
+              {currentTrackTitle ?? "Chargement…"}
+            </Text>
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {currentTrackArtist ? `${currentTrackArtist} · ` : ""}
+              {subtitle}
+              {isPaused ? " · En pause" : ""}
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        <View style={styles.controls}>
+          <TouchableOpacity
+            style={styles.controlButton}
+            onPress={() => void skipToPrevious()}
+            disabled={!!loadingPreviewId}
+            accessibilityLabel="Morceau précédent"
+          >
+            <Text style={styles.controlButtonText}>⏮</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.controlButton, styles.playButton]}
+            onPress={() => void togglePause()}
+            disabled={!!loadingPreviewId}
+            accessibilityLabel={isPaused ? "Reprendre" : "Pause"}
+          >
+            <Text style={styles.playButtonText}>{isPaused ? "▶" : "⏸"}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.controlButton}
+            onPress={() => void skipToNext()}
+            disabled={!!loadingPreviewId}
+            accessibilityLabel="Morceau suivant"
+          >
+            <Text style={styles.controlButtonText}>⏭</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.stopButton}
+            onPress={() => void stopPlayback()}
+            accessibilityLabel="Arrêter la lecture"
+          >
+            <Text style={styles.stopButtonText}>⏹</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     </View>
   );
 }
@@ -72,32 +124,98 @@ export default function MiniPlayer() {
 export { MINI_PLAYER_HEIGHT };
 
 const styles = StyleSheet.create({
-  container: {
+  wrapper: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    minHeight: MINI_PLAYER_HEIGHT,
+    overflow: "hidden",
+    backgroundColor: "#101B30",
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255, 122, 0, 0.45)",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#FF7A00",
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.35,
+        shadowRadius: 12,
+      },
+      android: {
+        elevation: 16,
+      },
+      default: {},
+    }),
+  },
+  accentBar: {
+    height: 3,
+    backgroundColor: "#FF7A00",
+  },
+  container: {
+    minHeight: MINI_PLAYER_HEIGHT - 3,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingTop: 10,
-    backgroundColor: "rgba(8, 17, 31, 0.96)",
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.1)",
+    paddingBottom: 10,
     gap: 10,
   },
-  mainTap: { flex: 1 },
-  textBlock: { gap: 2, minHeight: 40, justifyContent: "center" },
-  trackTitle: { color: "#F6F8FF", fontSize: 15, fontWeight: "700" },
-  subtitle: { color: "#B8C1D9", fontSize: 12 },
-  stopButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+  mainTap: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minWidth: 0,
+  },
+  artwork: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: "rgba(255, 122, 0, 0.15)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 122, 0, 0.25)",
     justifyContent: "center",
     alignItems: "center",
   },
-  stopButtonText: { color: "#F6F8FF", fontSize: 16 },
+  artworkActive: {
+    backgroundColor: "rgba(255, 122, 0, 0.28)",
+    borderColor: "rgba(255, 122, 0, 0.55)",
+  },
+  artworkIcon: { color: "#FF7A00", fontSize: 20, fontWeight: "800" },
+  textBlock: { flex: 1, gap: 2, minWidth: 0 },
+  titleRow: { flexDirection: "row", alignItems: "center" },
+  nowPlayingBadge: {
+    color: "#FF7A00",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  trackTitle: { color: "#F6F8FF", fontSize: 16, fontWeight: "800" },
+  subtitle: { color: "#B8C1D9", fontSize: 12 },
+  controls: { flexDirection: "row", alignItems: "center", gap: 6 },
+  controlButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  controlButtonText: { color: "#F6F8FF", fontSize: 15 },
+  playButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#FF7A00",
+  },
+  playButtonText: { color: "#08111F", fontSize: 18, fontWeight: "900" },
+  stopButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  stopButtonText: { color: "#B8C1D9", fontSize: 15 },
 });

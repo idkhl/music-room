@@ -53,7 +53,7 @@ Run as **User A** unless noted. Narrate architecture in one sentence first:
 | 6 | User B adds track via Deezer search (`eminem`) → reorder | V.2.3 |
 | 7 | User A sees update within ~3s (polling) | V.2.3 |
 | 8 | **Lire la playlist** → leave screen → mini-player keeps playing | UX |
-| 9 | Music Control: register device → grant User B → User B sends play/pause/next → state updates | V.2.2 |
+| 9 | Music Control: register device → grant User B → User B sends play/pause/next → **owner hears/ sees update anywhere in app** (global polling) | V.2.2 |
 | 10 | Revoke grant → User B command fails | V.2.2 |
 | 11 | Swagger: show auth, playlists, devices routes | V.4 |
 | 12 | (If asked) Private playlist as stranger → 403 | V.6 |

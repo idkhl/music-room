@@ -37,6 +37,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const me = await userApi.getMe();
+      // Stale tokens from older register responses must not create a session.
+      if (!me.email_verified) {
+        await clearToken();
+        setUser(null);
+        return null;
+      }
       setUser(me);
       return me;
     } catch {
@@ -59,8 +65,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const register = useCallback(async (email: string, password: string) => {
-    const { access_token } = await authApi.register(email, password);
-    await setToken(access_token);
+    // Register creates the account and sends a verification email only.
+    // A session is created later via login, after the email is verified.
+    await authApi.register(email, password);
+    await clearToken();
+    setUser(null);
   }, []);
 
   const loginWithGoogle = useCallback(async (idToken: string) => {
