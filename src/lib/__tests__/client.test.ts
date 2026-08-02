@@ -1,0 +1,58 @@
+jest.mock("react-native", () => ({
+  Platform: { OS: "ios" },
+}));
+
+jest.mock("expo-constants", () => ({
+  __esModule: true,
+  default: { expoConfig: { version: "1.0.0" } },
+}));
+
+jest.mock("expo-device", () => ({
+  modelName: "JestDevice",
+}));
+
+jest.mock("../auth/session", () => ({
+  getToken: jest.fn(),
+}));
+
+import { getToken } from "../auth/session";
+import { apiFetch, ApiError } from "../api/client";
+
+describe("apiFetch", () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    (getToken as jest.Mock).mockResolvedValue("test-jwt-token");
+  });
+
+  it("sends Bearer token and device headers", async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      text: async () => JSON.stringify({ email: "a@example.com" }),
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await apiFetch("/user/me");
+
+    expect(getToken).toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/user/me");
+    const headers = options.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer test-jwt-token");
+    expect(headers["X-Platform"]).toBe("iOS");
+    expect(headers["X-Device"]).toBe("JestDevice");
+    expect(headers["X-App-Version"]).toBe("1.0.0");
+  });
+
+  it("throws ApiError with server message on failure", async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      text: async () => JSON.stringify({ error: "Forbidden" }),
+    }) as unknown as typeof fetch;
+
+    await expect(apiFetch("/playlists/x")).rejects.toEqual(
+      new ApiError(403, "Forbidden"),
+    );
+  });
+});

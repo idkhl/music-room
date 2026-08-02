@@ -1,0 +1,104 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import * as authApi from "../api/auth";
+import * as userApi from "../api/user";
+import type { UserMe } from "../types";
+import { clearToken, getToken, setToken } from "./session";
+
+interface AuthContextValue {
+  user: UserMe | null;
+  isLoading: boolean;
+  isAuthenticated: boolean;
+  login: (email: string, password: string) => Promise<UserMe>;
+  register: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: (idToken: string) => Promise<UserMe>;
+  logout: () => Promise<void>;
+  refreshUser: () => Promise<UserMe | null>;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<UserMe | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const refreshUser = useCallback(async (): Promise<UserMe | null> => {
+    const token = await getToken();
+    if (!token) {
+      setUser(null);
+      return null;
+    }
+
+    try {
+      const me = await userApi.getMe();
+      setUser(me);
+      return me;
+    } catch {
+      await clearToken();
+      setUser(null);
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshUser().finally(() => setIsLoading(false));
+  }, [refreshUser]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const { access_token } = await authApi.login(email, password);
+    await setToken(access_token);
+    const me = await userApi.getMe();
+    setUser(me);
+    return me;
+  }, []);
+
+  const register = useCallback(async (email: string, password: string) => {
+    const { access_token } = await authApi.register(email, password);
+    await setToken(access_token);
+  }, []);
+
+  const loginWithGoogle = useCallback(async (idToken: string) => {
+    const { access_token } = await authApi.googleAuth(idToken);
+    await setToken(access_token);
+    const me = await userApi.getMe();
+    setUser(me);
+    return me;
+  }, []);
+
+  const logout = useCallback(async () => {
+    await clearToken();
+    setUser(null);
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      user,
+      isLoading,
+      isAuthenticated: !!user,
+      login,
+      register,
+      loginWithGoogle,
+      logout,
+      refreshUser,
+    }),
+    [user, isLoading, login, register, loginWithGoogle, logout, refreshUser],
+  );
+
+  return (
+    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return ctx;
+}

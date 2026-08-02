@@ -1,0 +1,13 @@
+use axum::{Json,extract::{State,Path}};
+use crate::{auth::{AppState,jwt::TokenClaims,dto::MessageResponseBody},db::UpdateProfile,error::AuthErrorResponse};
+use super::dto::*;
+#[utoipa::path(patch,path="/user/me",tag="users",security(("bearer_auth"=[])),request_body=UpdateProfileBody,responses((status=200,body=MessageResponseBody)))]
+pub async fn patch_me_handler(State(s):State<AppState>,c:TokenClaims,Json(b):Json<UpdateProfileBody>)->Result<Json<MessageResponseBody>,AuthErrorResponse>{s.db.update_profile(&c.email,UpdateProfile{display_name:b.display_name,avatar_url:b.avatar_url,bio_friends:b.bio_friends,phone:b.phone,private_notes:b.private_notes,music_preferences:b.music_preferences}).await?;Ok(Json(MessageResponseBody::new("Profile updated")))}
+#[utoipa::path(get,path="/users/{email}",tag="users",params(("email"=String,Path)),security(("bearer_auth"=[])),responses((status=200,body=UserResponse)))]
+pub async fn get_user_handler(State(s):State<AppState>,c:TokenClaims,Path(email):Path<String>)->Result<Json<UserResponse>,AuthErrorResponse>{let u=s.db.get_user_by_email(&email).await?;let self_=c.email==email;let friends=s.db.are_friends(&c.email,&email).await?;Ok(Json(UserResponse{email:u.client_email,display_name:u.display_name,avatar_url:u.avatar_url,bio_friends:if friends||self_{u.bio_friends}else{None},phone:if self_{u.phone}else{None},private_notes:if self_{u.private_notes}else{None},music_preferences:if self_{u.music_preferences}else{None}}))}
+#[utoipa::path(post,path="/friends/request",tag="users",security(("bearer_auth"=[])),request_body=FriendRequestBody,responses((status=200,body=MessageResponseBody)))]
+pub async fn friend_request_handler(State(s):State<AppState>,c:TokenClaims,Json(b):Json<FriendRequestBody>)->Result<Json<MessageResponseBody>,AuthErrorResponse>{s.db.create_friend_request(&c.email,&b.email).await?;Ok(Json(MessageResponseBody::new("Friend request sent")))}
+#[utoipa::path(post,path="/friends/accept",tag="users",security(("bearer_auth"=[])),request_body=FriendRequestBody,responses((status=200,body=MessageResponseBody)))]
+pub async fn friend_accept_handler(State(s):State<AppState>,c:TokenClaims,Json(b):Json<FriendRequestBody>)->Result<Json<MessageResponseBody>,AuthErrorResponse>{s.db.accept_friend_request(&c.email,&b.email).await?;Ok(Json(MessageResponseBody::new("Friend request accepted")))}
+#[utoipa::path(get,path="/friends",tag="users",security(("bearer_auth"=[])),responses((status=200,body=[FriendshipResponse])))]
+pub async fn list_friends_handler(State(s):State<AppState>,c:TokenClaims)->Result<Json<Vec<FriendshipResponse>>,AuthErrorResponse>{Ok(Json(s.db.list_friendships(&c.email).await?.into_iter().map(|x|FriendshipResponse{email:x.other_email,status:x.status,direction:x.direction}).collect()))}

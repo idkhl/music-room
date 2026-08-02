@@ -1,0 +1,34 @@
+[package]
+name = "music_room"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tower = { version = "0.4", features = ["util"] }
+tower-http = { version = "0.5", features = ["cors", "trace"] }
+sqlx = { version = "0.7", features = ["runtime-tokio-rustls", "uuid", "chrono", "sqlite"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+thiserror = "1"
+axum-extra = { version = "0.9.2", features = ["typed-header"] }
+chrono = { version = "0.4.34", features = ["serde", "clock"] }
+jsonwebtoken = "9.2.0"
+once_cell = "1.19.0"
+rand = "0.8"
+bcrypt = "0.19.3"
+anyhow = "1.0.95"
+axum = { version = "0.8.1", features = ["multipart", "macros"] }
+dotenv = "0.15.0"
+reqwest = { version = "0.12.12", features = ["json"] }
+serde = { version = "1.0.217", features = ["derive"] }
+serde_json = "1.0.135"
+tokio = { version = "1.43.0", features = ["full"] }
+url = "2.5.4"
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls-tls"] }
+utoipa = { version = "5", features = ["axum_extras"] }
+utoipa-swagger-ui = { version = "9", features = ["axum"] }
+
+[dev-dependencies]
+tempfile = "3"
+http-body-util = "0.1"

@@ -1,6 +1,8 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
+  Image,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -9,6 +11,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import * as authApi from "../lib/api/auth";
+import { ApiError } from "../lib/api/client";
+import * as userApi from "../lib/api/user";
+import { useAuth } from "../lib/auth/AuthContext";
+import { getGoogleIdToken } from "../lib/auth/google";
 
 const musicGenres = [
   "Pop",
@@ -26,29 +33,100 @@ const musicGenres = [
   "Latin",
 ];
 
+function parseGenres(value: string | null): string[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((g) => typeof g === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function Profile() {
   const router = useRouter();
+  const { user, isAuthenticated, isLoading: isAuthLoading, refreshUser } =
+    useAuth();
 
-  const [publicInfo, setPublicInfo] = useState("John Doe");
-  const [friendsInfo, setFriendsInfo] = useState(
-    "Available for weekend parties!",
-  );
-  const [privateInfo, setPrivateInfo] = useState("john.doe@email.com");
-  const [musicPrefs, setMusicPrefs] = useState<string[]>(["Rock", "Jazz"]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isGoogleBusy, setIsGoogleBusy] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
 
-  const [isGoogleLinked, setIsGoogleLinked] = useState(false);
-  const [isFacebookLinked, setIsFacebookLinked] = useState(false);
+  const [displayName, setDisplayName] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [bioFriends, setBioFriends] = useState("");
+  const [phone, setPhone] = useState("");
+  const [privateNotes, setPrivateNotes] = useState("");
+  const [musicPrefs, setMusicPrefs] = useState<string[]>([]);
 
-  const handleSaveProfile = (): void => {
-    // TODO: Send the updated data to the backend REST API.
-    console.log("Profile saved", {
-      publicInfo,
-      friendsInfo,
-      privateInfo,
-      musicPrefs,
-    });
-    router.back();
+  useEffect(() => {
+    if (!isAuthLoading && !isAuthenticated) {
+      router.replace("/");
+    }
+  }, [isAuthLoading, isAuthenticated, router]);
+
+  useEffect(() => {
+    if (user) {
+      setDisplayName(user.display_name ?? "");
+      setAvatarUrl(user.avatar_url ?? "");
+      setBioFriends(user.bio_friends ?? "");
+      setPhone(user.phone ?? "");
+      setPrivateNotes(user.private_notes ?? "");
+      setMusicPrefs(parseGenres(user.music_preferences));
+      setIsLoading(false);
+    }
+  }, [user]);
+
+  const describeError = (error: unknown): string => {
+    if (error instanceof ApiError) return error.message;
+    if (error instanceof Error) return error.message;
+    return "Something went wrong. Please try again.";
   };
+
+  const handleSaveProfile = async (): Promise<void> => {
+    setIsSaving(true);
+    setStatusMessage("");
+    try {
+      await userApi.updateMe({
+        display_name: displayName,
+        avatar_url: avatarUrl,
+        bio_friends: bioFriends,
+        phone,
+        private_notes: privateNotes,
+        music_preferences: JSON.stringify(musicPrefs),
+      });
+      await refreshUser();
+      setStatusMessage("Profile saved.");
+    } catch (error) {
+      setStatusMessage(describeError(error));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleLinkGoogle = async (): Promise<void> => {
+    setIsGoogleBusy(true);
+    setStatusMessage("");
+    try {
+      const idToken = await getGoogleIdToken();
+      await authApi.googleLink(idToken);
+      await refreshUser();
+      setStatusMessage("Google account linked.");
+    } catch (error) {
+      setStatusMessage(describeError(error));
+    } finally {
+      setIsGoogleBusy(false);
+    }
+  };
+
+  if (isAuthLoading || isLoading || !user) {
+    return (
+      <SafeAreaView style={[styles.screen, styles.centered]}>
+        <ActivityIndicator size="large" color="#FF7A00" />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -60,15 +138,23 @@ export default function Profile() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerCard}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>JD</Text>
-          </View>
+          {avatarUrl ? (
+            <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+          ) : (
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {(displayName || user.email).slice(0, 2).toUpperCase()}
+              </Text>
+            </View>
+          )}
           <Text style={styles.kicker}>Profile</Text>
           <Text style={styles.title}>Tune your identity and sharing.</Text>
-          <Text style={styles.subtitle}>
-            Control what people see, what friends get, and how your taste is
-            represented.
-          </Text>
+          <Text style={styles.subtitle}>{user.email}</Text>
+          {!user.email_verified && (
+            <Text style={styles.warningText}>
+              Your email is not verified yet.
+            </Text>
+          )}
         </View>
 
         <View style={styles.sectionCard}>
@@ -77,10 +163,19 @@ export default function Profile() {
           </Text>
           <TextInput
             style={styles.input}
-            value={publicInfo}
-            onChangeText={setPublicInfo}
-            placeholder="Display name, public bio..."
+            value={displayName}
+            onChangeText={setDisplayName}
+            placeholder="Display name"
             placeholderTextColor="#8C92A4"
+          />
+          <TextInput
+            style={[styles.input, styles.inputSpacing]}
+            value={avatarUrl}
+            onChangeText={setAvatarUrl}
+            placeholder="Avatar image URL"
+            placeholderTextColor="#8C92A4"
+            autoCapitalize="none"
+            keyboardType="url"
           />
         </View>
 
@@ -88,8 +183,8 @@ export default function Profile() {
           <Text style={styles.sectionLabel}>Friends-only information</Text>
           <TextInput
             style={styles.input}
-            value={friendsInfo}
-            onChangeText={setFriendsInfo}
+            value={bioFriends}
+            onChangeText={setBioFriends}
             placeholder="Information shared only with friends..."
             placeholderTextColor="#8C92A4"
           />
@@ -101,11 +196,19 @@ export default function Profile() {
           </Text>
           <TextInput
             style={styles.input}
-            value={privateInfo}
-            onChangeText={setPrivateInfo}
-            secureTextEntry={false}
-            keyboardType="email-address"
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="Phone number"
+            keyboardType="phone-pad"
             placeholderTextColor="#8C92A4"
+          />
+          <TextInput
+            style={[styles.input, styles.inputSpacing]}
+            value={privateNotes}
+            onChangeText={setPrivateNotes}
+            placeholder="Private notes (only visible to you)"
+            placeholderTextColor="#8C92A4"
+            multiline
           />
         </View>
 
@@ -157,32 +260,46 @@ export default function Profile() {
           <TouchableOpacity
             style={[
               styles.socialLinkButton,
-              isGoogleLinked ? styles.linked : styles.unlinked,
+              user.google_linked ? styles.linked : styles.unlinked,
             ]}
-            onPress={() => setIsGoogleLinked(!isGoogleLinked)}
+            onPress={user.google_linked ? undefined : handleLinkGoogle}
+            disabled={user.google_linked || isGoogleBusy}
           >
-            <Text style={styles.socialLinkText}>
-              {isGoogleLinked ? "Unlink Google" : "Link my Google account"}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.socialLinkButton,
-              isFacebookLinked ? styles.linked : styles.unlinked,
-            ]}
-            onPress={() => setIsFacebookLinked(!isFacebookLinked)}
-          >
-            <Text style={styles.socialLinkText}>
-              {isFacebookLinked
-                ? "Unlink Facebook"
-                : "Link my Facebook account"}
-            </Text>
+            {isGoogleBusy ? (
+              <ActivityIndicator color="#F6F8FF" />
+            ) : (
+              <Text style={styles.socialLinkText}>
+                {user.google_linked
+                  ? "Google account linked"
+                  : "Link my Google account"}
+              </Text>
+            )}
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={styles.saveButton} onPress={handleSaveProfile}>
-          <Text style={styles.buttonText}>Save changes</Text>
+        {!!statusMessage && (
+          <View style={styles.statusBanner}>
+            <Text style={styles.statusMessage}>{statusMessage}</Text>
+          </View>
+        )}
+
+        <TouchableOpacity
+          style={styles.saveButton}
+          onPress={handleSaveProfile}
+          disabled={isSaving}
+        >
+          {isSaving ? (
+            <ActivityIndicator color="white" />
+          ) : (
+            <Text style={styles.buttonText}>Save changes</Text>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.push("/friends")}
+        >
+          <Text style={styles.backButtonText}>Manage friends</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -198,6 +315,7 @@ export default function Profile() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#08111F" },
+  centered: { alignItems: "center", justifyContent: "center" },
   topGlow: {
     position: "absolute",
     top: -100,
@@ -240,6 +358,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   avatarText: { color: "#08111F", fontSize: 24, fontWeight: "800" },
+  avatarImage: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    marginBottom: 16,
+    backgroundColor: "#202A3D",
+  },
   kicker: {
     color: "#8CC6FF",
     textTransform: "uppercase",
@@ -256,6 +381,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   subtitle: { fontSize: 15, lineHeight: 22, color: "#B8C1D9" },
+  warningText: {
+    marginTop: 8,
+    color: "#FFC978",
+    fontSize: 13,
+    fontWeight: "700",
+  },
   sectionTitle: {
     fontSize: 18,
     fontWeight: "800",
@@ -269,7 +400,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.08)",
   },
-  label: { fontSize: 14, fontWeight: "600", color: "#6C757D", marginBottom: 5 },
   sectionLabel: {
     fontSize: 14,
     fontWeight: "700",
@@ -286,6 +416,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#F6F8FF",
   },
+  inputSpacing: { marginTop: 10 },
   socialLinkButton: {
     padding: 14,
     borderRadius: 16,
@@ -293,7 +424,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     borderWidth: 1,
   },
-  section: { marginBottom: 15, width: "100%" },
   genreGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -328,12 +458,20 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.08)",
   },
   socialLinkText: { fontWeight: "800", color: "#F6F8FF" },
+  statusBanner: {
+    borderRadius: 16,
+    backgroundColor: "rgba(17, 196, 182, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(17, 196, 182, 0.22)",
+    padding: 12,
+  },
+  statusMessage: { color: "#D9FFF8", fontSize: 14, lineHeight: 20 },
   saveButton: {
     backgroundColor: "#FF7A00",
     padding: 15,
     borderRadius: 16,
     alignItems: "center",
-    marginTop: 25,
+    marginTop: 10,
   },
   buttonText: { color: "white", fontWeight: "800", fontSize: 16 },
   backButton: {

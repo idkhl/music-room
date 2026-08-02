@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -9,42 +10,53 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-
-type SocialProvider = "Google" | "Facebook";
-
-type LocalAccount = {
-  displayName: string;
-  password: string;
-  isEmailVerified: boolean;
-};
-
-const emailPasswordAccounts = new Map<string, LocalAccount>();
+import * as authApi from "../lib/api/auth";
+import { ApiError } from "../lib/api/client";
+import { useAuth } from "../lib/auth/AuthContext";
+import { getGoogleIdToken } from "../lib/auth/google";
 
 const normalizeEmail = (value: string): string => value.trim().toLowerCase();
 
 export default function Accueil() {
   const [isLogin, setIsLogin] = useState(true);
-  const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleBusy, setIsGoogleBusy] = useState(false);
+
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState("");
-  const [resetPasswordEmail, setResetPasswordEmail] = useState("");
+  const [verificationToken, setVerificationToken] = useState("");
+
+  const [resetEmailSent, setResetEmailSent] = useState(false);
+  const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
 
   const router = useRouter();
+  const { login, register, loginWithGoogle, isAuthenticated, isLoading } =
+    useAuth();
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      router.replace("/dashboard");
+    }
+  }, [isLoading, isAuthenticated, router]);
 
   const canSubmit = useMemo(() => {
     const hasEmail = normalizeEmail(email).length > 0;
     const hasPassword = password.trim().length > 0;
-    const hasDisplayName = isLogin || displayName.trim().length > 0;
+    return hasEmail && hasPassword && !isSubmitting;
+  }, [email, password, isSubmitting]);
 
-    return hasEmail && hasPassword && hasDisplayName;
-  }, [displayName, email, isLogin, password]);
+  const describeError = (error: unknown): string => {
+    if (error instanceof ApiError) return error.message;
+    if (error instanceof Error) return error.message;
+    return "Something went wrong. Please try again.";
+  };
 
-  const handleAuthSubmit = (): void => {
+  const handleAuthSubmit = async (): Promise<void> => {
     const normalizedEmail = normalizeEmail(email);
-    const normalizedDisplayName = displayName.trim();
     const normalizedPassword = password.trim();
 
     if (!normalizedEmail || !normalizedPassword) {
@@ -52,135 +64,120 @@ export default function Accueil() {
       return;
     }
 
-    if (!isLogin) {
-      if (!normalizedDisplayName) {
-        setStatusMessage("Please enter a display name.");
-        return;
-      }
+    setIsSubmitting(true);
+    setStatusMessage("");
 
-      if (emailPasswordAccounts.has(normalizedEmail)) {
+    try {
+      if (isLogin) {
+        await login(normalizedEmail, normalizedPassword);
+        router.replace("/dashboard");
+      } else {
+        await register(normalizedEmail, normalizedPassword);
+        setPendingVerificationEmail(normalizedEmail);
         setStatusMessage(
-          "This account already exists. Sign in or use the forgot password flow.",
+          "Account created. Check your inbox for a verification email, then enter the token below.",
         );
-        return;
+        setIsLogin(true);
       }
-
-      emailPasswordAccounts.set(normalizedEmail, {
-        displayName: normalizedDisplayName,
-        password: normalizedPassword,
-        isEmailVerified: false,
-      });
-
-      setPendingVerificationEmail(normalizedEmail);
-      setStatusMessage(
-        `Account created for ${normalizedDisplayName}. Verify your email before signing in.`,
-      );
-      setIsLogin(true);
-      return;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 403) {
+        setPendingVerificationEmail(normalizedEmail);
+        setStatusMessage(
+          "Email verification required. Enter your verification token below.",
+        );
+      } else {
+        setStatusMessage(describeError(error));
+      }
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const account = emailPasswordAccounts.get(normalizedEmail);
-
-    if (!account) {
-      setStatusMessage("No account found for this email.");
-      return;
-    }
-
-    if (account.password !== normalizedPassword) {
-      setStatusMessage(
-        "Incorrect password. Use the forgot password link if needed.",
-      );
-      return;
-    }
-
-    if (!account.isEmailVerified) {
-      setPendingVerificationEmail(normalizedEmail);
-      setStatusMessage(
-        "Email verification required. Confirm your email to continue.",
-      );
-      return;
-    }
-
-    setStatusMessage("Sign in successful.");
-    router.replace("/dashboard");
   };
 
-  const handleConfirmEmail = (): void => {
-    if (!pendingVerificationEmail) {
-      setStatusMessage("No email is waiting for verification.");
+  const handleConfirmEmail = async (): Promise<void> => {
+    if (!verificationToken.trim()) {
+      setStatusMessage("Enter the verification token from your email.");
       return;
     }
 
-    const account = emailPasswordAccounts.get(pendingVerificationEmail);
-
-    if (!account) {
-      setStatusMessage("No account found for email verification.");
-      return;
+    try {
+      await authApi.verifyEmail(verificationToken.trim());
+      setStatusMessage("Email verified. You can now sign in.");
+      setPendingVerificationEmail("");
+      setVerificationToken("");
+    } catch (error) {
+      setStatusMessage(describeError(error));
     }
-
-    emailPasswordAccounts.set(pendingVerificationEmail, {
-      ...account,
-      isEmailVerified: true,
-    });
-
-    setStatusMessage("Email verified. You can now sign in.");
-    setPendingVerificationEmail("");
   };
 
-  const handleForgotPassword = (): void => {
+  const handleResendVerification = async (): Promise<void> => {
+    if (!pendingVerificationEmail) return;
+    try {
+      await authApi.resendVerification(pendingVerificationEmail);
+      setStatusMessage("Verification email resent.");
+    } catch (error) {
+      setStatusMessage(describeError(error));
+    }
+  };
+
+  const handleForgotPassword = async (): Promise<void> => {
     const normalizedEmail = normalizeEmail(email);
-
     if (!normalizedEmail) {
+      setStatusMessage("Enter your email to receive a reset token.");
+      return;
+    }
+
+    try {
+      await authApi.forgotPassword(normalizedEmail);
+      setResetEmailSent(true);
+      setStatusMessage("If that account exists, a reset email was sent.");
+    } catch (error) {
+      setStatusMessage(describeError(error));
+    }
+  };
+
+  const handleResetPassword = async (): Promise<void> => {
+    const safePassword = newPassword.trim();
+    if (!resetToken.trim() || safePassword.length < 6) {
       setStatusMessage(
-        "Enter your email to receive a password reset invitation.",
+        "Enter the reset token and a new password (6+ characters).",
       );
       return;
     }
 
-    if (!emailPasswordAccounts.has(normalizedEmail)) {
-      setStatusMessage("No email/password account found for this email.");
-      return;
+    try {
+      await authApi.resetPassword(resetToken.trim(), safePassword);
+      setStatusMessage("Password updated. Sign in with the new password.");
+      setShowForgotPassword(false);
+      setResetEmailSent(false);
+      setResetToken("");
+      setNewPassword("");
+      setPassword("");
+    } catch (error) {
+      setStatusMessage(describeError(error));
     }
-
-    setResetPasswordEmail(normalizedEmail);
-    setStatusMessage("Invitation sent. Set a new password below.");
   };
 
-  const handleResetPassword = (): void => {
-    if (!resetPasswordEmail) {
-      setStatusMessage("No password reset request is in progress.");
-      return;
+  const handleGoogleAuth = async (): Promise<void> => {
+    setIsGoogleBusy(true);
+    setStatusMessage("");
+    try {
+      const idToken = await getGoogleIdToken();
+      await loginWithGoogle(idToken);
+      router.replace("/dashboard");
+    } catch (error) {
+      setStatusMessage(describeError(error));
+    } finally {
+      setIsGoogleBusy(false);
     }
-
-    const safePassword = newPassword.trim();
-
-    if (safePassword.length < 6) {
-      setStatusMessage("The new password must contain at least 6 characters.");
-      return;
-    }
-
-    const account = emailPasswordAccounts.get(resetPasswordEmail);
-
-    if (!account) {
-      setStatusMessage("Unable to change the password: account not found.");
-      return;
-    }
-
-    emailPasswordAccounts.set(resetPasswordEmail, {
-      ...account,
-      password: safePassword,
-    });
-
-    setPassword("");
-    setNewPassword("");
-    setResetPasswordEmail("");
-    setStatusMessage("Password updated. Sign in with the new password.");
   };
 
-  const handleSocialAuth = (provider: SocialProvider): void => {
-    console.log(`Authentication via ${provider}`);
-    router.replace("/dashboard");
-  };
+  if (isLoading) {
+    return (
+      <SafeAreaView style={[styles.screen, styles.centered]}>
+        <ActivityIndicator size="large" color="#FF7A00" />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -198,18 +195,6 @@ export default function Accueil() {
             Sign in to manage playlists, control sessions, and keep your music
             identity in one place.
           </Text>
-
-          <View style={styles.badgeRow}>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>Private rooms</Text>
-            </View>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>Fast sign-in</Text>
-            </View>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>Social links</Text>
-            </View>
-          </View>
         </View>
 
         <View style={styles.authCard}>
@@ -250,18 +235,6 @@ export default function Accueil() {
             onChangeText={setEmail}
           />
 
-          {!isLogin && (
-            <TextInput
-              style={styles.input}
-              placeholder="Display name"
-              placeholderTextColor="#8C92A4"
-              autoCapitalize="words"
-              autoComplete="name"
-              value={displayName}
-              onChangeText={setDisplayName}
-            />
-          )}
-
           <TextInput
             style={styles.input}
             placeholder="Password"
@@ -275,7 +248,7 @@ export default function Accueil() {
           {isLogin && (
             <TouchableOpacity
               style={styles.forgotPasswordContainer}
-              onPress={handleForgotPassword}
+              onPress={() => setShowForgotPassword((v) => !v)}
             >
               <Text style={styles.forgotPasswordText}>Forgot password?</Text>
             </TouchableOpacity>
@@ -289,9 +262,13 @@ export default function Accueil() {
             onPress={handleAuthSubmit}
             disabled={!canSubmit}
           >
-            <Text style={styles.submitButtonText}>
-              {isLogin ? "Sign in" : "Create account"}
-            </Text>
+            {isSubmitting ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text style={styles.submitButtonText}>
+                {isLogin ? "Sign in" : "Create account"}
+              </Text>
+            )}
           </TouchableOpacity>
 
           {!!statusMessage && (
@@ -301,35 +278,73 @@ export default function Accueil() {
           )}
 
           {!!pendingVerificationEmail && (
-            <TouchableOpacity
-              style={styles.secondaryButton}
-              onPress={handleConfirmEmail}
-            >
-              <Text style={styles.secondaryButtonText}>
-                I have verified my email
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          {!!resetPasswordEmail && (
             <View style={styles.resetContainer}>
               <Text style={styles.resetTitle}>
-                Change password for {resetPasswordEmail}
+                Verify {pendingVerificationEmail}
               </Text>
               <TextInput
                 style={styles.input}
-                placeholder="New password"
+                placeholder="Verification token"
                 placeholderTextColor="#8C92A4"
-                secureTextEntry={true}
-                value={newPassword}
-                onChangeText={setNewPassword}
+                autoCapitalize="none"
+                value={verificationToken}
+                onChangeText={setVerificationToken}
               />
               <TouchableOpacity
                 style={styles.secondaryButton}
-                onPress={handleResetPassword}
+                onPress={handleConfirmEmail}
               >
-                <Text style={styles.secondaryButtonText}>Update password</Text>
+                <Text style={styles.secondaryButtonText}>Confirm email</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.linkButton}
+                onPress={handleResendVerification}
+              >
+                <Text style={styles.linkButtonText}>Resend verification email</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {showForgotPassword && (
+            <View style={styles.resetContainer}>
+              <Text style={styles.resetTitle}>Reset your password</Text>
+              {!resetEmailSent ? (
+                <TouchableOpacity
+                  style={styles.secondaryButton}
+                  onPress={handleForgotPassword}
+                >
+                  <Text style={styles.secondaryButtonText}>
+                    Send reset email
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Reset token"
+                    placeholderTextColor="#8C92A4"
+                    autoCapitalize="none"
+                    value={resetToken}
+                    onChangeText={setResetToken}
+                  />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="New password"
+                    placeholderTextColor="#8C92A4"
+                    secureTextEntry={true}
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                  />
+                  <TouchableOpacity
+                    style={styles.secondaryButton}
+                    onPress={handleResetPassword}
+                  >
+                    <Text style={styles.secondaryButtonText}>
+                      Update password
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
             </View>
           )}
 
@@ -341,16 +356,14 @@ export default function Accueil() {
 
           <TouchableOpacity
             style={[styles.socialButton, styles.googleButton]}
-            onPress={() => handleSocialAuth("Google")}
+            onPress={handleGoogleAuth}
+            disabled={isGoogleBusy}
           >
-            <Text style={styles.socialButtonText}>Continue with Google</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.socialButton, styles.facebookButton]}
-            onPress={() => handleSocialAuth("Facebook")}
-          >
-            <Text style={styles.socialButtonText}>Continue with Facebook</Text>
+            {isGoogleBusy ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text style={styles.socialButtonText}>Continue with Google</Text>
+            )}
           </TouchableOpacity>
         </View>
 
@@ -378,6 +391,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#08111F",
   },
+  centered: { alignItems: "center", justifyContent: "center" },
   topGlow: {
     position: "absolute",
     top: -110,
@@ -430,14 +444,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
   },
-  badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 18 },
-  badge: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-  },
-  badgeText: { color: "#E9EDFF", fontSize: 12, fontWeight: "600" },
   authCard: {
     backgroundColor: "rgba(12, 20, 36, 0.96)",
     borderRadius: 28,
@@ -511,6 +517,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   secondaryButtonText: { color: "#F6F8FF", fontWeight: "800" },
+  linkButton: { alignItems: "center", marginTop: 10 },
+  linkButtonText: { color: "#8CC6FF", fontWeight: "700", fontSize: 13 },
   resetContainer: {
     width: "100%",
     marginTop: 10,
@@ -540,7 +548,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   googleButton: { backgroundColor: "#202A3D" },
-  facebookButton: { backgroundColor: "#1C2C52" },
   socialButtonText: { color: "white", fontWeight: "800" },
   featureGrid: {
     flexDirection: "row",

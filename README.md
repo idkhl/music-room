@@ -1,56 +1,139 @@
-# Welcome to your Expo app 👋
+# Music Room
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Music, Collaboration and mobility — a mobile app for shared listening, built as a
+client/server project: an Expo (React Native) app acting purely as a remote
+control over a Rust/Axum REST API, which is the single source of truth.
 
-## Get started
+Implemented mandatory services (2 of the 3 required by the subject):
 
-1. Install dependencies
+- **Music Playlist Editor** — collaborative playlists with public/private
+  visibility and everyone/invited-only editing licenses, Deezer search, and
+  polling-based multi-user updates.
+- **Music Control Delegation** — per-device registration, control delegation
+  to friends, command mailbox (play/pause/next) with polled state.
 
-   ```bash
-   npm install
-   ```
+Music Track Vote is implemented on the **backend** (events, suggestions,
+votes, geo/time licensing) but has no mobile screens yet — see
+[Known limitations](#known-limitations).
 
-2. Start the app
+## Architecture
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+Expo app (src/)  ── REST + JSON, Bearer JWT ──>  Axum backend (backend/)
+      |                                                  |
+   Deezer search (client-side, public API)         SQLite (source of truth)
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+- **Backend:** Rust + Axum + SQLite (`sqlx`), JWT auth (HS256), bcrypt
+  passwords, Google Sign-In (ID token verification), Swagger/OpenAPI docs.
+  Chosen for type-safety, performance, and a single static binary — no
+  runtime/interpreter needed on the server.
+- **Frontend:** Expo SDK 54 (React Native), file-based routing
+  (`expo-router`). The app never stores its own "truth"; every screen reads
+  and writes through the backend API.
+- **Transport:** REST over JSON (simple, well-understood, easy to document
+  with Swagger) with client polling every 2–5s for near-real-time updates
+  instead of WebSockets (simpler ops, acceptable latency for this use case).
+- **Social login:** **Google only**. The subject allows Facebook *or*
+  Google; we standardized on Google Sign-In (`@react-native-google-signin`)
+  since it's better documented for Expo and avoids maintaining two OAuth
+  integrations for the same feature.
 
-### Other setup steps
+## Prerequisites
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+- Node.js 18+, npm
+- Rust toolchain (`cargo`) — see [rust-lang.org](https://rust-lang.org)
+- A Google Cloud OAuth client ID (for Google Sign-In) — optional for the
+  email/password flow
 
-## Learn more
+## Setup
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+make install
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+This installs backend Rust dependencies and frontend npm dependencies (see
+[`Makefile`](Makefile) for the individual targets, or run `cargo fetch` /
+`npm install` yourself).
 
-## Join the community
+### Backend
 
-Join our community of developers creating universal apps.
+```bash
+cd backend
+cp .env.example .env
+# fill JWT_SECRET, GOOGLE_CLIENT_ID, SMTP_*, etc.
+cargo run
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- Swagger UI: `http://localhost:3000/docs`
+- OpenAPI JSON: `http://localhost:3000/api-docs/openapi.json`
+- Full env var reference and auth flows: [`backend/README.md`](backend/README.md)
+  and [`backend/docs/FRONTEND_AUTH.md`](backend/docs/FRONTEND_AUTH.md)
+
+### Frontend
+
+```bash
+cp .env.example .env
+# set EXPO_PUBLIC_API_URL (use your LAN IP for a physical device)
+npm install
+npx expo start
+```
+
+Open in Expo Go (email/password auth works) or a
+[development build](https://docs.expo.dev/develop/development-builds/introduction/)
+(required for Google Sign-In, see below).
+
+## Google Sign-In requires a dev build
+
+`@react-native-google-signin/google-signin` is a native module and **does
+not run in Expo Go**. To test Google Sign-In:
+
+```bash
+npx expo prebuild
+npx expo run:ios      # or: npx expo run:android
+```
+
+`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (frontend) must match `GOOGLE_CLIENT_ID`
+(backend) — they're the same OAuth client.
+
+Until you have a dev build, use the email/password flow (register → verify
+email → sign in).
+
+## Security (subject V.6)
+
+- JWT Bearer auth (1-day expiry); passwords hashed with bcrypt.
+- Login rate limiting (10 attempts / 60s per email) to slow brute force.
+- Every request is logged with platform/device/app-version headers
+  (`X-Platform`, `X-Device`, `X-App-Version`) for the mandatory action log.
+- Users can only read/edit their own private data; playlist/device access is
+  checked against visibility + license rules on every request.
+- Residual risks and mitigations: see [`backend/docs/SECURITY.md`](backend/docs/SECURITY.md).
+
+## Ramp-up (subject V.7)
+
+Load-testing script and measured capacity report:
+[`backend/docs/RAMPUP.md`](backend/docs/RAMPUP.md) (see
+[`backend/scripts/bench.sh`](backend/scripts/bench.sh) to reproduce).
+
+## Known limitations
+
+- **Music Track Vote** has a full backend API but no mobile screens (we
+  implemented the 2 mandatory services required by the subject).
+- **Facebook login** is not implemented (Google Sign-In only).
+- No WebSocket/real-time push — updates rely on client polling.
+- Device "control" is a command mailbox (no real Spotify/Deezer playback
+  SDK integration), consistent with the subject's instruction that an SDK
+  must not do the work for you.
+
+## Testing
+
+```bash
+make test-all
+# backend integration + frontend unit tests + typecheck
+```
+
+Subject requirement traceability: [`docs/SUBJECT_TEST_MATRIX.md`](docs/SUBJECT_TEST_MATRIX.md).
+
+- **Backend:** 29 integration tests in `backend/tests/` (auth, security, playlists, devices, events backend, journeys)
+- **Frontend:** Jest unit tests in `src/lib/__tests__/` (API client, session, Deezer helpers, playlist permissions)
+- **CI:** `.github/workflows/ci.yml` runs both on every push

@@ -1,0 +1,3 @@
+use serde::{Deserialize,Serialize};use utoipa::ToSchema;
+#[derive(Deserialize,ToSchema)]pub struct RegisterDeviceBody{pub device_name:String,pub platform:Option<String>,pub license_token:Option<String>}#[derive(Deserialize,ToSchema)]pub struct GrantBody{pub email:String}#[derive(Deserialize,ToSchema)]pub struct CommandBody{pub action:String,pub value:Option<String>}
+#[derive(Serialize,ToSchema)]pub struct DeviceResponse{pub id:String,pub owner_email:String,pub device_name:String,pub platform:Option<String>,pub last_action:Option<String>,pub last_value:Option<String>,pub last_updated_at:Option<i64>}#[derive(Serialize,ToSchema)]pub struct GrantResponse{pub email:String,pub can_control:bool}

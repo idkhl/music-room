@@ -1,13 +1,18 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, Modal, Image, ActivityIndicator, Alert } from 'react-native';
-
-// Typage des données renvoyées par l'API Deezer
-interface DeezerTrack {
-  id: number;
-  title: string;
-  artist: { name: string };
-  album: { cover_small: string };
-}
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Modal,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { searchDeezerTracks } from "../lib/deezer";
+import type { DeezerTrack } from "../lib/types";
 
 interface DeezerSearchModalProps {
   visible: boolean;
@@ -15,162 +20,251 @@ interface DeezerSearchModalProps {
   onValidate: (selectedTracks: DeezerTrack[]) => void;
 }
 
-export default function DeezerSearchModal({ visible, onClose, onValidate }: DeezerSearchModalProps) {
-  const [searchQuery, setSearchQuery] = useState('');
+export default function DeezerSearchModal({
+  visible,
+  onClose,
+  onValidate,
+}: DeezerSearchModalProps) {
+  const [searchQuery, setSearchQuery] = useState("");
   const [results, setResults] = useState<DeezerTrack[]>([]);
   const [selectedTracks, setSelectedTracks] = useState<DeezerTrack[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  // Fonction pour interroger l'API publique de Deezer
-  const searchDeezer = async () => {
-    if (!searchQuery.trim()) return;
-    
+  useEffect(() => {
+    if (!visible) {
+      setSearchQuery("");
+      setResults([]);
+      setSelectedTracks([]);
+      setHasSearched(false);
+      setErrorMessage("");
+      setIsLoading(false);
+    }
+  }, [visible]);
+
+  const searchDeezer = async (): Promise<void> => {
+    const query = searchQuery.trim();
+    if (!query) return;
+
     setIsLoading(true);
+    setErrorMessage("");
+    setHasSearched(true);
     try {
-      // ⚠️ Si tu es sur un vrai téléphone, remplace localhost par l'IP de ton ordi (ex: 192.168.1.x)
-      const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
-      
-      const response = await fetch(`${BACKEND_URL}/api/search-music?q=${encodeURIComponent(searchQuery)}`, {
-  headers: {
-    'ngrok-skip-browser-warning': 'true'
-  }
-});
-      
-      if (!response.ok) {
-        throw new Error(`Erreur serveur: ${response.status}`);
-      }
-
-      const json = await response.json();
-      
-      // Ajout d'un log pour vérifier la structure de la réponse de ton backend
-      console.log("Réponse backend:", json);
-      
-      if (json.data) {
-        setResults(json.data);
-      } else {
-        // Si ton backend ne renvoie pas { data: [...] }, on prévient
-        Alert.alert("Erreur", "Le format des données renvoyées par le serveur est incorrect.");
-      }
+      const tracks = await searchDeezerTracks(query);
+      setResults(tracks);
     } catch (error) {
-      console.error('Erreur lors de la recherche Deezer:', error);
-      // Fait apparaître une popup sur le téléphone pour que tu saches pourquoi ça bloque
-      Alert.alert("Erreur de connexion", error.message || "Impossible de joindre le serveur.");
+      const message =
+        error instanceof Error ? error.message : "Impossible de contacter Deezer.";
+      setErrorMessage(message);
+      setResults([]);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Ajouter ou retirer un son de la sélection
-  const toggleTrack = (track: DeezerTrack) => {
-    const isAlreadySelected = selectedTracks.some(t => t.id === track.id);
-    if (isAlreadySelected) {
-      setSelectedTracks(selectedTracks.filter(t => t.id !== track.id));
-    } else {
-      setSelectedTracks([...selectedTracks, track]);
-    }
+  const toggleTrack = (track: DeezerTrack): void => {
+    setSelectedTracks((current) =>
+      current.some((t) => t.id === track.id)
+        ? current.filter((t) => t.id !== track.id)
+        : [...current, track],
+    );
   };
+
+  const handleValidate = (): void => {
+    if (selectedTracks.length === 0) {
+      setErrorMessage("Sélectionne au moins un morceau avec le bouton +.");
+      return;
+    }
+    onValidate(selectedTracks);
+  };
+
+  let emptyMessage = "Tape un artiste ou un titre, puis appuie sur Chercher.";
+  if (hasSearched && !isLoading && results.length === 0 && !errorMessage) {
+    emptyMessage = `Aucun résultat pour « ${searchQuery.trim()} ».`;
+  }
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
-      <View style={styles.container}>
-        
-        {/* En-tête */}
+      <SafeAreaView style={styles.screen}>
         <View style={styles.header}>
-          <Text style={styles.title}>Rechercher des sons</Text>
-          <Text style={styles.subtitle}>{selectedTracks.length} morceau(x) sélectionné(s)</Text>
+          <Text style={styles.title}>Rechercher sur Deezer</Text>
+          <Text style={styles.subtitle}>
+            {selectedTracks.length} morceau(x) sélectionné(s)
+          </Text>
         </View>
 
-        {/* Barre de recherche */}
         <View style={styles.searchRow}>
           <TextInput
             style={styles.searchInput}
-            placeholder="Titre, artiste, album..."
+            placeholder="Ex. eminem, daft punk..."
+            placeholderTextColor="#8C92A4"
             value={searchQuery}
             onChangeText={setSearchQuery}
             onSubmitEditing={searchDeezer}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
           />
-          <TouchableOpacity style={styles.searchButton} onPress={searchDeezer}>
-            <Text style={styles.searchButtonText}>Chercher</Text>
+          <TouchableOpacity
+            style={styles.searchButton}
+            onPress={searchDeezer}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <ActivityIndicator color="#08111F" />
+            ) : (
+              <Text style={styles.searchButtonText}>Chercher</Text>
+            )}
           </TouchableOpacity>
         </View>
 
-        {/* Indicateur de chargement */}
-        {isLoading && <ActivityIndicator size="large" color="#000" style={styles.loader} />}
+        {!!errorMessage && <Text style={styles.errorText}>{errorMessage}</Text>}
 
-        {/* Liste des résultats */}
         <FlatList
+          style={styles.list}
           data={results}
           keyExtractor={(item) => item.id.toString()}
-          contentContainerStyle={styles.listContainer}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={
+            !isLoading ? (
+              <Text style={styles.emptyText}>{emptyMessage}</Text>
+            ) : null
+          }
           renderItem={({ item }) => {
-            const isSelected = selectedTracks.some(t => t.id === item.id);
+            const isSelected = selectedTracks.some((t) => t.id === item.id);
             return (
               <View style={[styles.trackCard, isSelected && styles.trackCardSelected]}>
                 <Image source={{ uri: item.album.cover_small }} style={styles.coverImage} />
                 <View style={styles.trackInfo}>
-                  <Text style={styles.trackTitle} numberOfLines={1}>{item.title}</Text>
-                  <Text style={styles.trackArtist} numberOfLines={1}>{item.artist.name}</Text>
+                  <Text style={styles.trackTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.trackArtist} numberOfLines={1}>
+                    {item.artist.name}
+                  </Text>
                 </View>
-                <TouchableOpacity 
-                  style={[styles.addButton, isSelected && styles.removeButton]} 
+                <TouchableOpacity
+                  style={[styles.addButton, isSelected && styles.removeButton]}
                   onPress={() => toggleTrack(item)}
                 >
-                  <Text style={styles.addButtonText}>{isSelected ? '−' : '+'}</Text>
+                  <Text style={styles.addButtonText}>{isSelected ? "−" : "+"}</Text>
                 </TouchableOpacity>
               </View>
             );
           }}
         />
 
-        {/* Boutons d'action en bas */}
         <View style={styles.footer}>
           <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
             <Text style={styles.cancelButtonText}>Annuler</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.validateButton} 
-            onPress={() => onValidate(selectedTracks)}
-          >
-            <Text style={styles.validateButtonText}>Valider la sélection</Text>
+          <TouchableOpacity style={styles.validateButton} onPress={handleValidate}>
+            <Text style={styles.validateButtonText}>Ajouter à la playlist</Text>
           </TouchableOpacity>
         </View>
-
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFF0F5', padding: 20 }, // Fond pastel rose/violet
-  header: { marginBottom: 20, marginTop: 10 },
-  title: { fontSize: 28, fontWeight: '900', color: '#000', textTransform: 'uppercase' },
-  subtitle: { fontSize: 16, fontWeight: 'bold', color: '#666' },
-  
-  // Style néo-brutaliste pour la recherche
-  searchRow: { flexDirection: 'row', gap: 10, marginBottom: 20 },
-  searchInput: { flex: 1, backgroundColor: '#FFF', borderWidth: 3, borderColor: '#000', padding: 15, fontSize: 16, fontWeight: 'bold', shadowColor: '#000', shadowOffset: { width: 4, height: 4 }, shadowOpacity: 1, shadowRadius: 0 },
-  searchButton: { backgroundColor: '#98FB98', borderWidth: 3, borderColor: '#000', padding: 15, justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 4, height: 4 }, shadowOpacity: 1, shadowRadius: 0 },
-  searchButtonText: { fontWeight: '900', fontSize: 16, textTransform: 'uppercase' },
-  
-  loader: { marginVertical: 20 },
-  listContainer: { paddingBottom: 100 },
-  
-  // Carte de musique néo-brutaliste
-  trackCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderWidth: 3, borderColor: '#000', padding: 10, marginBottom: 15, shadowColor: '#000', shadowOffset: { width: 4, height: 4 }, shadowOpacity: 1, shadowRadius: 0 },
-  trackCardSelected: { backgroundColor: '#E0FFFF' }, // Bleu pastel si sélectionné
-  coverImage: { width: 50, height: 50, borderWidth: 2, borderColor: '#000', marginRight: 15 },
+  screen: { flex: 1, backgroundColor: "#08111F" },
+  header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8, gap: 4 },
+  title: { fontSize: 22, fontWeight: "800", color: "#F6F8FF" },
+  subtitle: { fontSize: 14, color: "#B8C1D9" },
+  searchRow: { flexDirection: "row", gap: 8, paddingHorizontal: 20, marginBottom: 8 },
+  searchInput: {
+    flex: 1,
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: "#F6F8FF",
+    fontSize: 16,
+  },
+  searchButton: {
+    backgroundColor: "#FF7A00",
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    justifyContent: "center",
+    minWidth: 96,
+    alignItems: "center",
+  },
+  searchButtonText: { color: "white", fontWeight: "800" },
+  errorText: {
+    color: "#FF8686",
+    fontSize: 13,
+    paddingHorizontal: 20,
+    marginBottom: 8,
+  },
+  list: { flex: 1 },
+  listContent: { paddingHorizontal: 20, paddingBottom: 12, flexGrow: 1 },
+  emptyText: {
+    color: "#8C92A4",
+    fontSize: 14,
+    textAlign: "center",
+    marginTop: 32,
+    lineHeight: 20,
+    paddingHorizontal: 12,
+  },
+  trackCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(12, 20, 36, 0.9)",
+    padding: 12,
+    borderRadius: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    gap: 10,
+  },
+  trackCardSelected: { borderColor: "#FF7A00" },
+  coverImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 8,
+    backgroundColor: "#202A3D",
+  },
   trackInfo: { flex: 1 },
-  trackTitle: { fontSize: 16, fontWeight: '900' },
-  trackArtist: { fontSize: 14, fontWeight: 'bold', color: '#555' },
-  
-  // Bouton + et -
-  addButton: { width: 40, height: 40, backgroundColor: '#FFB6C1', borderWidth: 3, borderColor: '#000', justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 2, height: 2 }, shadowOpacity: 1, shadowRadius: 0 },
-  removeButton: { backgroundColor: '#FF6347' },
-  addButtonText: { fontSize: 24, fontWeight: '900', color: '#000', lineHeight: 28 },
-  
-  footer: { flexDirection: 'row', gap: 15, paddingTop: 10, borderTopWidth: 3, borderTopColor: '#000', backgroundColor: '#FFF0F5', paddingBottom: 20 },
-  cancelButton: { flex: 1, backgroundColor: '#FFF', borderWidth: 3, borderColor: '#000', padding: 15, alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 4, height: 4 }, shadowOpacity: 1, shadowRadius: 0 },
-  cancelButtonText: { fontWeight: '900', fontSize: 16 },
-  validateButton: { flex: 2, backgroundColor: '#87CEFA', borderWidth: 3, borderColor: '#000', padding: 15, alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 4, height: 4 }, shadowOpacity: 1, shadowRadius: 0 },
-  validateButtonText: { fontWeight: '900', fontSize: 16, textTransform: 'uppercase' }
+  trackTitle: { fontSize: 15, fontWeight: "700", color: "#F6F8FF" },
+  trackArtist: { fontSize: 13, color: "#B8C1D9", marginTop: 2 },
+  addButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  removeButton: { backgroundColor: "#FF7A00" },
+  addButtonText: { fontSize: 20, fontWeight: "800", color: "#F6F8FF" },
+  footer: {
+    flexDirection: "row",
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255, 255, 255, 0.08)",
+  },
+  cancelButton: {
+    flex: 1,
+    padding: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+  },
+  cancelButtonText: { color: "#8CC6FF", fontWeight: "700" },
+  validateButton: {
+    flex: 2,
+    padding: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    backgroundColor: "#FF7A00",
+  },
+  validateButtonText: { color: "white", fontWeight: "800" },
 });
