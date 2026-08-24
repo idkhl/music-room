@@ -55,8 +55,10 @@ residual risks we accept for a school/demo project.
   (`X-Platform`, `X-Device`, `X-App-Version`) — see
   `middleware::action_log_middleware`. This satisfies the subject's
   requirement to be able to answer "who did what, from which device."
-- Logs are stored, not currently exposed through an API endpoint (no admin
-  UI in scope for this project).
+- `GET /logs` (JWT-protected) lets a user read back their **own** action log
+  entries only (filtered by `user_email = claims.email`), surfaced in the app
+  under Profil → Journal d'activité. There is no cross-user/admin log view in
+  scope for this project.
 
 ## Transport & secrets
 

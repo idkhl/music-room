@@ -82,6 +82,15 @@ export interface Grant {
   can_control: boolean;
 }
 
+export interface ActionLog {
+  method: string;
+  path: string;
+  platform: string | null;
+  device: string | null;
+  app_version: string | null;
+  created_at: number | null;
+}
+
 export interface DeezerTrack {
   id: number;
   title: string;

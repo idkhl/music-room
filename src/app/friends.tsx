@@ -174,7 +174,14 @@ export default function Friends() {
                 </Text>
                 {incoming.map((f) => (
                   <View key={f.email} style={styles.friendRow}>
-                    <Text style={styles.friendEmail}>{f.email}</Text>
+                    <TouchableOpacity
+                      style={styles.friendEmailTouchable}
+                      onPress={() =>
+                        router.push(`/user/${encodeURIComponent(f.email)}`)
+                      }
+                    >
+                      <Text style={styles.friendEmail}>{f.email}</Text>
+                    </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.acceptButton}
                       onPress={() => handleAccept(f.email)}
@@ -195,10 +202,16 @@ export default function Friends() {
               <View style={styles.sectionCard}>
                 <Text style={styles.sectionLabel}>Demandes envoyées</Text>
                 {outgoing.map((f) => (
-                  <View key={f.email} style={styles.friendRow}>
+                  <TouchableOpacity
+                    key={f.email}
+                    style={styles.friendRow}
+                    onPress={() =>
+                      router.push(`/user/${encodeURIComponent(f.email)}`)
+                    }
+                  >
                     <Text style={styles.friendEmail}>{f.email}</Text>
                     <Text style={styles.pendingText}>En attente</Text>
-                  </View>
+                  </TouchableOpacity>
                 ))}
               </View>
             )}
@@ -213,9 +226,16 @@ export default function Friends() {
                 </Text>
               ) : (
                 accepted.map((f) => (
-                  <View key={f.email} style={styles.friendRow}>
+                  <TouchableOpacity
+                    key={f.email}
+                    style={styles.friendRow}
+                    onPress={() =>
+                      router.push(`/user/${encodeURIComponent(f.email)}`)
+                    }
+                  >
                     <Text style={styles.friendEmail}>{f.email}</Text>
-                  </View>
+                    <Text style={styles.viewProfileText}>Voir le profil →</Text>
+                  </TouchableOpacity>
                 ))
               )}
             </View>
@@ -320,6 +340,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   friendEmail: { color: "#F6F8FF", fontSize: 14, fontWeight: "600" },
+  friendEmailTouchable: { flex: 1 },
+  viewProfileText: { color: "#8CC6FF", fontSize: 12, fontWeight: "700" },
   pendingText: { color: "#8C92A4", fontSize: 12, fontWeight: "700" },
   acceptButton: {
     backgroundColor: "#11C4B6",

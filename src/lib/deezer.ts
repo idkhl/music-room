@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { API_BASE_URL } from "./api/client";
+import { getActiveApiBaseUrl } from "./api/client";
 import type { DeezerTrack } from "./types";
 
 const DEEZER_SEARCH_URL = "https://api.deezer.com/search";
@@ -16,7 +16,7 @@ export async function searchDeezerTracks(
   if (!trimmed) return [];
 
   const url = useBackendProxy()
-    ? `${API_BASE_URL}/deezer/search?q=${encodeURIComponent(trimmed)}`
+    ? `${await getActiveApiBaseUrl()}/deezer/search?q=${encodeURIComponent(trimmed)}`
     : `${DEEZER_SEARCH_URL}?q=${encodeURIComponent(trimmed)}`;
 
   const response = await fetch(url);
@@ -48,7 +48,7 @@ export async function fetchDeezerPreviewUrl(
   trackId: string,
 ): Promise<string | null> {
   const url = useBackendProxy()
-    ? `${API_BASE_URL}/deezer/track?id=${encodeURIComponent(trackId)}`
+    ? `${await getActiveApiBaseUrl()}/deezer/track?id=${encodeURIComponent(trackId)}`
     : `https://api.deezer.com/track/${trackId}`;
 
   const response = await fetch(url);

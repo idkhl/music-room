@@ -10,10 +10,15 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import ServerSettings from "../components/server_settings";
 import * as authApi from "../lib/api/auth";
 import { ApiError } from "../lib/api/client";
 import { useAuth } from "../lib/auth/AuthContext";
-import { getGoogleIdToken, isGoogleSignInAvailable } from "../lib/auth/google";
+import {
+  describeGoogleAuthError,
+  getGoogleIdToken,
+  isGoogleSignInAvailable,
+} from "../lib/auth/google";
 
 const normalizeEmail = (value: string): string => value.trim().toLowerCase();
 
@@ -165,7 +170,7 @@ export default function Accueil() {
       await loginWithGoogle(idToken);
       router.replace("/dashboard");
     } catch (error) {
-      setStatusMessage(describeError(error));
+      setStatusMessage(describeGoogleAuthError(error));
     } finally {
       setIsGoogleBusy(false);
     }
@@ -397,6 +402,8 @@ export default function Accueil() {
             </Text>
           </View>
         </View>
+
+        <ServerSettings />
       </ScrollView>
     </SafeAreaView>
   );

@@ -83,6 +83,46 @@ async fn action_log_null_email_when_unauthenticated() {
 }
 
 #[tokio::test]
+async fn logs_endpoint_returns_only_own_entries_with_headers() {
+    let t = setup_app().await;
+    let alice = register_verified(&t, "logsalice@example.com", "secret123").await;
+    let bob = register_verified(&t, "logsbob@example.com", "secret123").await;
+
+    request_with_headers(
+        &t.app,
+        "GET",
+        "/user/me",
+        None,
+        Some(&alice),
+        &[
+            ("X-Platform", "iOS"),
+            ("X-Device", "AlicePhone"),
+            ("X-App-Version", "9.9.9"),
+        ],
+    )
+    .await;
+
+    let (status, body) = request(&t.app, "GET", "/logs", None, Some(&alice)).await;
+    assert_eq!(status, 200, "{body}");
+    let entries = body.as_array().expect("array");
+    assert!(!entries.is_empty());
+    let last = &entries[0];
+    assert_eq!(last["platform"], "iOS");
+    assert_eq!(last["device"], "AlicePhone");
+    assert_eq!(last["app_version"], "9.9.9");
+
+    // Bob must not see Alice's entries, and calling /logs itself creates
+    // exactly one entry for Bob (his own request).
+    let (status, body) = request(&t.app, "GET", "/logs", None, Some(&bob)).await;
+    assert_eq!(status, 200, "{body}");
+    let entries = body.as_array().expect("array");
+    assert!(
+        !entries.iter().any(|e| e["device"] == "AlicePhone"),
+        "bob must not see alice's log entries"
+    );
+}
+
+#[tokio::test]
 async fn profile_private_fields_hidden_from_non_self() {
     let t = setup_app().await;
     let owner = register_verified(&t, "privowner@example.com", "secret123").await;

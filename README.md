@@ -35,9 +35,11 @@ Expo app (src/)  ── REST + JSON, Bearer JWT ──>  Axum backend (backend/)
   with Swagger) with client polling every 2–5s for near-real-time updates
   instead of WebSockets (simpler ops, acceptable latency for this use case).
 - **Social login:** **Google only**. The subject allows Facebook *or*
-  Google; we standardized on Google Sign-In (`@react-native-google-signin`)
-  since it's better documented for Expo and avoids maintaining two OAuth
-  integrations for the same feature.
+  Google; we standardized on Google Sign-In. Two code paths share the same
+  backend endpoints (`POST /auth/google`, `POST /auth/google/link`):
+  `@react-native-google-signin` for native dev builds, and
+  `expo-auth-session` + `expo-web-browser` for Web and Expo Go (see
+  [Google Sign-In](#google-sign-in) below).
 
 ## Prerequisites
 
@@ -79,25 +81,80 @@ npm install
 npx expo start
 ```
 
-Open in Expo Go (email/password auth works) or a
-[development build](https://docs.expo.dev/develop/development-builds/introduction/)
-(required for Google Sign-In, see below).
+Open in Expo Go, the web browser (`npx expo start --web`), or a
+[development build](https://docs.expo.dev/develop/development-builds/introduction/).
+Email/password works everywhere; Google Sign-In availability depends on the
+platform (see below).
 
-## Google Sign-In requires a dev build
+## Google Sign-In
 
-`@react-native-google-signin/google-signin` is a native module and **does
-not run in Expo Go**. To test Google Sign-In:
+The "Continuer avec Google" / "Associer mon compte Google" buttons appear as
+soon as **at least one** working path is configured:
 
-```bash
-npx expo prebuild
-npx expo run:ios      # or: npx expo run:android
-```
+1. **Native dev build (iOS/Android):** `@react-native-google-signin/google-signin`.
+   Requires `npx expo prebuild && npx expo run:ios` (or `run:android`) — this
+   native module does not run in Expo Go.
+2. **Web / Expo Go fallback:** `expo-auth-session` + `expo-web-browser` open
+   Google's OAuth screen in a browser and read back an `id_token` (implicit
+   flow, no client secret involved). This works out of the box on
+   `npx expo start --web`.
 
-`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (frontend) must match `GOOGLE_CLIENT_ID`
-(backend) — they're the same OAuth client.
+Both paths call the same backend endpoints (`POST /auth/google`,
+`POST /auth/google/link`) with the resulting `id_token`.
 
-Until you have a dev build, use the email/password flow (register → verify
+Configuration (`.env`, see `.env.example`):
+
+- `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` — a **Web application** OAuth client ID
+  from Google Cloud Console. Used by both the native SDK (as `webClientId`,
+  required even on iOS/Android to get a verifiable ID token) and the
+  browser-based flow (as `clientId`). Must match the backend's
+  `GOOGLE_CLIENT_ID` (same Google Cloud project).
+- `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` — optional, only if you registered a
+  separate iOS OAuth client for the native SDK.
+- In Google Cloud Console, add your web app's origin as an **Authorized
+  redirect URI** on that Web OAuth client, e.g. `http://localhost:8081` for
+  `npx expo start --web` (Expo 54 default web port). For Expo Go, you would
+  need to register your machine's `exp://<lan-ip>:8081` URI, which changes
+  with your network — this makes Expo Go support best-effort; Web and native
+  dev builds are the reliable demo paths.
+
+Until Google is configured, use the email/password flow (register → verify
 email → sign in).
+
+## Configurable backend address (subject V.5)
+
+The mobile app is a remote control, so its backend URL must be changeable
+without a rebuild. `EXPO_PUBLIC_API_URL` (plus LAN auto-detection via Metro)
+is only the **default**; a user-set override is persisted on-device
+(`AsyncStorage`) and takes priority on every subsequent API call — no app
+restart needed.
+
+- Set it from the **login screen** ("Adresse du serveur", collapsible) before
+  signing in, or from **Profil → Adresse du serveur** once logged in.
+- "Réinitialiser" clears the override and falls back to
+  `EXPO_PUBLIC_API_URL` / LAN auto-detect / `http://localhost:3000`.
+- To point a **phone** at your dev machine: run the backend on your Mac/PC,
+  then set the app's server address to `http://<your-lan-ip>:3000` from the
+  in-app field (works over Expo Go or a dev build, same Wi‑Fi).
+- To point at **another PC** (e.g. a teammate's backend during peer-eval):
+  same field, just use their reachable address (`http://<their-ip>:3000`).
+
+## Friend profiles (subject V.1)
+
+From **Amis**, tap any accepted friend (or pending request) to open
+`/user/[email]`, which calls `GET /users/{email}` and renders exactly what
+the backend's privacy tiers return: email/display name/avatar always, the
+friends-only bio only if you're friends (or it's you), and phone/notes/music
+preferences only when viewing your own profile. No field is faked or shown
+as a fake "private" placeholder for other users.
+
+## Action logs (subject V.6)
+
+Every authenticated (and anonymous) request is recorded server-side with
+platform/device/app-version (`backend/src/middleware/mod.rs`). `GET /logs`
+(JWT-protected, filtered to the caller's own `user_email`) exposes them; the
+app's **Profil → Journal d'activité** screen lists the last 100 entries
+(date, verb, path, platform, device, app version).
 
 ## Security (subject V.6)
 
@@ -169,6 +226,6 @@ EXPO_PUBLIC_API_URL=http://<your-lan-ip>:3000 npx expo start -c
 
 Google Sign-In still requires a native dev build; email/password works with Mailpit for verification tokens.
 
-- **Backend:** 29 integration tests in `backend/tests/` (auth, security, playlists, devices, events backend, journeys)
+- **Backend:** 31 integration tests in `backend/tests/` (auth, security incl. `GET /logs`, playlists, devices, events backend, journeys)
 - **Frontend:** Jest unit tests in `src/lib/__tests__/` (API client, session, Deezer helpers, playlist permissions)
 - **CI:** `.github/workflows/ci.yml` runs both on every push

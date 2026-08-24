@@ -15,13 +15,32 @@ jest.mock("../auth/session", () => ({
   getToken: jest.fn(),
 }));
 
+const store: Record<string, string> = {};
+jest.mock("@react-native-async-storage/async-storage", () => ({
+  getItem: jest.fn(async (key: string) => store[key] ?? null),
+  setItem: jest.fn(async (key: string, value: string) => {
+    store[key] = value;
+  }),
+  removeItem: jest.fn(async (key: string) => {
+    delete store[key];
+  }),
+}));
+
 import { getToken } from "../auth/session";
-import { apiFetch, ApiError } from "../api/client";
+import {
+  apiFetch,
+  ApiError,
+  getActiveApiBaseUrl,
+  normalizeApiBaseUrl,
+  setApiBaseUrlOverride,
+} from "../api/client";
 
 describe("apiFetch", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.resetAllMocks();
     (getToken as jest.Mock).mockResolvedValue("test-jwt-token");
+    Object.keys(store).forEach((key) => delete store[key]);
+    await setApiBaseUrlOverride(null);
   });
 
   it("sends Bearer token and device headers", async () => {
@@ -76,5 +95,34 @@ describe("apiFetch", () => {
       status: 0,
       message: expect.stringContaining("Cannot reach the backend"),
     });
+  });
+
+  it("uses a runtime override once set, persisted across calls", async () => {
+    await setApiBaseUrlOverride("http://192.168.1.42:4000/");
+    expect(await getActiveApiBaseUrl()).toBe("http://192.168.1.42:4000");
+
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      text: async () => JSON.stringify({ ok: true }),
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await apiFetch("/user/me");
+
+    const [url] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://192.168.1.42:4000/user/me");
+  });
+
+  it("clearing the override falls back to the default base URL", async () => {
+    await setApiBaseUrlOverride("http://192.168.1.42:4000");
+    await setApiBaseUrlOverride(null);
+    expect(await getActiveApiBaseUrl()).toBe("http://localhost:3000");
+  });
+
+  it("rejects invalid server addresses", () => {
+    expect(() => normalizeApiBaseUrl("not-a-url")).toThrow();
+    expect(normalizeApiBaseUrl(" http://example.com:3000/ ")).toBe(
+      "http://example.com:3000",
+    );
   });
 });

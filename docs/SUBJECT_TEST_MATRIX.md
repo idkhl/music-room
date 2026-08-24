@@ -26,11 +26,13 @@ Bonus items (VI.x) are out of scope.
 | V.3 | Invalid JWT rejected | `invalid_bearer_rejected` |
 | V.4 | OpenAPI documented | `openapi_has_paths` |
 | V.5 | Client sends device headers | `action_log_records_platform_device_version`, `client.test.ts` |
+| V.5 | Configurable API URL (runtime override) | `client.test.ts` (`setApiBaseUrlOverride`, `getActiveApiBaseUrl`) |
 | V.6 | Login rate limiting | `login_rate_limited_after_10_attempts` |
 | V.6 | Action logs (authenticated + anonymous) | `action_log_*` |
+| V.6 | Action logs readable by their owner only | `logs_endpoint_returns_only_own_entries_with_headers` |
 | V.6 | Authorization on private resources | multiple playlist/event/device tests |
 | V.7 | Ramp-up script + report | Manual: `make bench` → `backend/docs/RAMPUP.md` |
-| V.8 | Backend integration tests | `backend/tests/*.rs` (29 tests) |
+| V.8 | Backend integration tests | `backend/tests/*.rs` (31 tests) |
 | V.8 | Frontend unit tests | `src/lib/__tests__/*.test.ts` |
 | V.8 | CI on push | `.github/workflows/ci.yml` |
 | V.8 | Makefile | root `Makefile` |
@@ -56,7 +58,8 @@ src/lib/__tests__/
 
 ## Not automated (by design)
 
-- Google Sign-In native module (requires dev build / manual)
+- Google Sign-In native module and browser-based (AuthSession) flow (both require a real Google account / manual)
+- View friend profile screen and Journal d'activité screen (UI, manually tested against the automated `GET /users/{email}` and `GET /logs` endpoints above)
 - Deezer search network calls from the modal UI (unit-tested helpers only)
 - Track Vote mobile screens (skipped — backend tested, 2 other services on mobile)
 - Ramp-up load numbers (manual `make bench`, documented in RAMPUP.md)

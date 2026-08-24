@@ -1,7 +1,10 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
 import { getToken } from "../auth/session";
+
+const API_BASE_URL_OVERRIDE_KEY = "musicroom.api_base_url_override";
 
 function stripTrailingSlash(url: string): string {
   return url.replace(/\/$/, "");
@@ -22,7 +25,8 @@ function metroDevHost(): string | undefined {
 /**
  * On a physical phone, `localhost` is the phone itself. When Metro serves the
  * bundle from your Mac, reuse that LAN IP for the API unless EXPO_PUBLIC_API_URL
- * explicitly points elsewhere.
+ * explicitly points elsewhere. This is the build-time default; it is used
+ * unless the user has set a runtime override (see `setApiBaseUrlOverride`).
  */
 export function resolveApiBaseUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
@@ -45,7 +49,83 @@ export function resolveApiBaseUrl(): string {
   return "http://localhost:3000";
 }
 
-export const API_BASE_URL = resolveApiBaseUrl();
+/** Build-time / auto-detected default, ignoring any runtime override. */
+export function getDefaultApiBaseUrl(): string {
+  return resolveApiBaseUrl();
+}
+
+export class InvalidApiBaseUrlError extends Error {}
+
+/** Validates and normalizes a user-provided server address. */
+export function normalizeApiBaseUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!/^https?:\/\/.+/i.test(trimmed)) {
+    throw new InvalidApiBaseUrlError(
+      "Adresse invalide. Utilisez un format comme http://192.168.1.42:3000",
+    );
+  }
+  return stripTrailingSlash(trimmed);
+}
+
+let overrideUrl: string | null = null;
+let overrideLoaded = false;
+let overrideLoadPromise: Promise<void> | null = null;
+
+async function loadOverrideOnce(): Promise<void> {
+  if (overrideLoaded) return;
+  if (!overrideLoadPromise) {
+    overrideLoadPromise = AsyncStorage.getItem(API_BASE_URL_OVERRIDE_KEY)
+      .then((stored) => {
+        overrideUrl = stored && stored.trim() ? stored.trim() : null;
+      })
+      .catch(() => {
+        overrideUrl = null;
+      })
+      .finally(() => {
+        overrideLoaded = true;
+      });
+  }
+  await overrideLoadPromise;
+}
+
+/** Loads the persisted override, if any. Safe to call multiple times. */
+export async function initApiBaseUrl(): Promise<string> {
+  await loadOverrideOnce();
+  return overrideUrl ?? resolveApiBaseUrl();
+}
+
+/** Current effective base URL: user override if set, else the default. */
+export async function getActiveApiBaseUrl(): Promise<string> {
+  await loadOverrideOnce();
+  return overrideUrl ?? resolveApiBaseUrl();
+}
+
+/** Returns the raw override (null if the user hasn't set one). */
+export async function getApiBaseUrlOverride(): Promise<string | null> {
+  await loadOverrideOnce();
+  return overrideUrl;
+}
+
+/**
+ * Sets (or clears with `null`) a runtime server address override, persisted
+ * on-device. Takes effect on the very next API call — no restart needed.
+ */
+export async function setApiBaseUrlOverride(
+  url: string | null,
+): Promise<string> {
+  if (url === null) {
+    overrideUrl = null;
+    overrideLoaded = true;
+    await AsyncStorage.removeItem(API_BASE_URL_OVERRIDE_KEY);
+    return resolveApiBaseUrl();
+  }
+
+  const normalized = normalizeApiBaseUrl(url);
+  overrideUrl = normalized;
+  overrideLoaded = true;
+  await AsyncStorage.setItem(API_BASE_URL_OVERRIDE_KEY, normalized);
+  return normalized;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -76,7 +156,12 @@ type ApiFetchOptions = {
   auth?: boolean;
 };
 
-function parseJsonBody(raw: string, path: string, status: number): unknown {
+function parseJsonBody(
+  raw: string,
+  baseUrl: string,
+  path: string,
+  status: number,
+): unknown {
   if (!raw) return null;
 
   try {
@@ -85,7 +170,7 @@ function parseJsonBody(raw: string, path: string, status: number): unknown {
     const preview = raw.slice(0, 80).replace(/\s+/g, " ");
     throw new ApiError(
       status,
-      `Server returned a non-JSON response (${API_BASE_URL}${path}). ` +
+      `Server returned a non-JSON response (${baseUrl}${path}). ` +
         "Check that the backend is running on port 3000 and reachable from this device. " +
         (preview ? `Preview: ${preview}` : ""),
     );
@@ -96,6 +181,8 @@ export async function apiFetch<T>(
   path: string,
   { method = "GET", body, auth = true }: ApiFetchOptions = {},
 ): Promise<T> {
+  const baseUrl = await getActiveApiBaseUrl();
+
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...deviceHeaders(),
@@ -110,7 +197,7 @@ export async function apiFetch<T>(
 
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -118,13 +205,13 @@ export async function apiFetch<T>(
   } catch {
     throw new ApiError(
       0,
-      `Cannot reach the backend at ${API_BASE_URL}. ` +
-        "Start it with `cargo run` in backend/ and ensure the phone is on the same Wi‑Fi.",
+      `Cannot reach the backend at ${baseUrl}. ` +
+        "Start it with `cargo run` in backend/, or corrigez l'adresse du serveur dans les réglages.",
     );
   }
 
   const raw = await response.text();
-  const data = parseJsonBody(raw, path, response.status);
+  const data = parseJsonBody(raw, baseUrl, path, response.status);
 
   if (!response.ok) {
     const message =

@@ -47,7 +47,7 @@ Run as **User A** unless noted. Narrate architecture in one sentence first:
 |------|----------------|---------|
 | 1 | Register → verify email → login | V.1 |
 | 2 | Profile: display name, avatar, bio (friends), phone, notes (private), genres → save → reload | V.1 |
-| 3 | Friends: send request to User B → User B accepts | V.1 |
+| 3 | Friends: send request to User B → User B accepts → tap User B → view their profile (friends-tier bio visible) | V.1 |
 | 4 | Dashboard → create **private** playlist, license **invited only** | V.2.3 |
 | 5 | Invite User B by email (must exist) → User B opens playlist | V.2.3 |
 | 6 | User B adds track via Deezer search (`eminem`) → reorder | V.2.3 |
@@ -57,6 +57,9 @@ Run as **User A** unless noted. Narrate architecture in one sentence first:
 | 10 | Revoke grant → User B command fails | V.2.2 |
 | 11 | Swagger: show auth, playlists, devices routes | V.4 |
 | 12 | (If asked) Private playlist as stranger → 403 | V.6 |
+| 13 | (If asked) Profil → Journal d'activité: show recent requests with platform/device/version | V.6 |
+| 14 | (If asked) Profil or login screen → change "Adresse du serveur" → next request hits new URL | V.5 |
+| 15 | (If asked) Web (`npx expo start --web`) → "Continuer avec Google" works via browser popup | V.1/V.5 |
 
 **Skip unless asked:** Track Vote mobile (not implemented). Mention backend API + tests exist.
 
@@ -80,7 +83,7 @@ Use as self-check. Mark ✅ / ⚠️ / ❌.
 | 8 | Profile: private fields | |
 | 9 | Music preferences | |
 | 10 | Friends system | |
-| 11 | View another user's profile (mobile) | ⚠️ API only |
+| 11 | View another user's profile (mobile) | ✅ `/user/[email]`, from Amis |
 
 ### V.2 Services (≥ 2 on mobile)
 
@@ -118,8 +121,8 @@ Control Delegation sub-points:
 | 2 | REST + JSON | |
 | 3 | Swagger / OpenAPI docs | |
 | 4 | Mobile = remote control only | |
-| 5 | Configurable API URL | |
-| 6 | Social auth in mobile app | dev build for Google |
+| 5 | Configurable API URL | ✅ runtime override, login + Profil |
+| 6 | Social auth in mobile app | ✅ Web/Expo Go (AuthSession) + native dev build |
 
 ### V.6 Security
 
@@ -128,7 +131,7 @@ Control Delegation sub-points:
 | 1 | JWT auth | |
 | 2 | Can't read others' private data | |
 | 3 | Bruteforce protection (rate limit) | |
-| 4 | Action logs (platform, device, version) | |
+| 4 | Action logs (platform, device, version) | ✅ `GET /logs` + Profil > Journal d'activité |
 | 5 | Written hazard analysis | SECURITY.md |
 
 ### V.7 Ramp-up
@@ -194,8 +197,7 @@ Public route measured; auth routes documented as reproducible with `TOKEN=... ./
 |-------|--------|------------------|
 | Track Vote UI | Not on mobile | 2/3 rule + backend tested |
 | Facebook login | Not implemented | Google OR Facebook |
-| View friend profile screen | API only | Friends list + profile tiers work |
-| Google on Expo Go | Fails | Use email/password or dev build |
+| Google on Expo Go | Best-effort | Redirect URI must match your LAN IP; Web + native dev build are the reliable demo paths |
 | Full album playback | No | Deezer preview only, by design |
 | Ramp-up auth routes | Not all measured | Script + methodology in RAMPUP.md |
 | `license_token` on commands | Stored, not enforced | Documented limitation |

@@ -11,6 +11,7 @@ use crate::devices::handlers::{
     revoke_control_handler,
 };
 use crate::events::handlers::*;
+use crate::logs::handlers::list_action_logs_handler;
 use crate::middleware;
 use crate::openapi::ApiDoc;
 use crate::playlists::handlers::*;
@@ -40,6 +41,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/friends/request", post(friend_request_handler))
         .route("/friends/accept", post(friend_accept_handler))
         .route("/friends", get(list_friends_handler))
+        .route("/logs", get(list_action_logs_handler))
         .route("/events", post(create_event_handler).get(list_events_handler))
         .route(
             "/events/{id}",

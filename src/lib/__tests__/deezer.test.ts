@@ -1,5 +1,5 @@
 jest.mock("../api/client", () => ({
-  API_BASE_URL: "http://localhost:3000",
+  getActiveApiBaseUrl: jest.fn().mockResolvedValue("http://localhost:3000"),
 }));
 
 import {

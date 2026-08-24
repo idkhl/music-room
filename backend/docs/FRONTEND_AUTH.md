@@ -208,6 +208,19 @@ Then login with the new password.
 
 ---
 
+## Flow D — Your own action logs (subject V.6)
+
+```http
+GET /logs?limit=100
+Authorization: Bearer <access_token>
+```
+
+**200** → array of `{ method, path, platform, device, app_version, created_at }`,
+filtered to the caller's own `user_email` (never another user's rows).
+`limit` is optional (default 50, clamped 1–200).
+
+---
+
 ## Quick integration checklist
 
 1. Configurable `API_BASE_URL` in the app.

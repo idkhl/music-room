@@ -5,6 +5,7 @@ pub mod deezer;
 pub mod devices;
 pub mod error;
 pub mod events;
+pub mod logs;
 pub mod middleware;
 pub mod openapi;
 pub mod playlists;

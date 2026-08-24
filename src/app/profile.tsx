@@ -12,11 +12,16 @@ import {
   View,
 } from "react-native";
 import ScreenHeader from "../components/screen_header";
+import ServerSettings from "../components/server_settings";
 import * as authApi from "../lib/api/auth";
 import { ApiError } from "../lib/api/client";
 import * as userApi from "../lib/api/user";
 import { useAuth } from "../lib/auth/AuthContext";
-import { getGoogleIdToken, isGoogleSignInAvailable } from "../lib/auth/google";
+import {
+  describeGoogleAuthError,
+  getGoogleIdToken,
+  isGoogleSignInAvailable,
+} from "../lib/auth/google";
 import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 
 const musicGenres = [
@@ -117,7 +122,7 @@ export default function Profile() {
       await refreshUser();
       setStatusMessage("Compte Google associé.");
     } catch (error) {
-      setStatusMessage(describeError(error));
+      setStatusMessage(describeGoogleAuthError(error));
     } finally {
       setIsGoogleBusy(false);
     }
@@ -314,6 +319,15 @@ export default function Profile() {
         >
           <Text style={styles.backButtonText}>Gérer les amis</Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.push("/logs")}
+        >
+          <Text style={styles.backButtonText}>Journal d'activité</Text>
+        </TouchableOpacity>
+
+        <ServerSettings />
       </ScrollView>
     </SafeAreaView>
   );
