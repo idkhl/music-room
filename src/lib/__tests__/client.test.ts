@@ -126,3 +126,30 @@ describe("apiFetch", () => {
     );
   });
 });
+
+describe("resolveApiBaseUrl on web with same-origin proxying", () => {
+  const originalEnvUrl = process.env.EXPO_PUBLIC_API_URL;
+
+  afterEach(() => {
+    process.env.EXPO_PUBLIC_API_URL = originalEnvUrl;
+    jest.resetModules();
+  });
+
+  it("returns '' when EXPO_PUBLIC_API_URL is explicitly empty (Docker web build)", async () => {
+    jest.resetModules();
+    jest.doMock("react-native", () => ({ Platform: { OS: "web" } }));
+    process.env.EXPO_PUBLIC_API_URL = "";
+
+    const { resolveApiBaseUrl } = await import("../api/client");
+    expect(resolveApiBaseUrl()).toBe("");
+  });
+
+  it("still honors an explicit non-empty EXPO_PUBLIC_API_URL on web", async () => {
+    jest.resetModules();
+    jest.doMock("react-native", () => ({ Platform: { OS: "web" } }));
+    process.env.EXPO_PUBLIC_API_URL = "https://api.example.com";
+
+    const { resolveApiBaseUrl } = await import("../api/client");
+    expect(resolveApiBaseUrl()).toBe("https://api.example.com");
+  });
+});

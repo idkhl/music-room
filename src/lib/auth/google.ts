@@ -99,6 +99,21 @@ async function getGoogleIdTokenViaBrowser(): Promise<string> {
   }
 
   const redirectUri = AuthSession.makeRedirectUri();
+
+  // In Expo Go, the redirect URI is `exp://<lan-ip>:8081` — it changes with
+  // your network, so it's essentially never registered as an authorized
+  // redirect URI in Google Cloud. Without this check, Google shows its own
+  // opaque "Error 400: redirect_uri_mismatch" page inside the in-app
+  // browser, which looks like a broken/missing app to the user. Fail fast
+  // with a clear French message and a working alternative instead.
+  if (redirectUri.startsWith("exp://")) {
+    throw new Error(
+      "Connexion Google indisponible dans Expo Go (l'adresse de redirection " +
+        `${redirectUri} n'est pas autorisée dans Google Cloud et change à chaque réseau). ` +
+        "Utilisez l'app web (make docker-demo) ou un build natif, ou connectez-vous par e-mail / mot de passe.",
+    );
+  }
+
   const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
 
   const request = new AuthSession.AuthRequest({
@@ -142,14 +157,37 @@ async function getGoogleIdTokenViaBrowser(): Promise<string> {
   return idToken;
 }
 
+/** True when a native failure looks like a device/config problem (not a user cancel). */
+function isNativeConfigError(error: unknown): boolean {
+  if (error instanceof Error) {
+    // Explicit user actions must never trigger a silent fallback.
+    if (/annul|déjà en cours/i.test(error.message)) return false;
+  }
+  return true;
+}
+
 /**
  * Runs the best available Google Sign-In flow and returns the ID token the
  * backend expects (see backend/docs/FRONTEND_AUTH.md, Flow B). Never logs
  * the token.
+ *
+ * Native dev builds commonly fail with a device-specific setup problem
+ * (missing SHA-1 fingerprint on Android, missing iOS URL scheme, outdated
+ * Play Services) rather than a real "no Google account" issue — this is
+ * the "Google error, something's missing" symptom reported on phones. When
+ * that happens and a browser-based fallback is configured, we retry with
+ * it automatically instead of leaving the user stuck.
  */
 export async function getGoogleIdToken(): Promise<string> {
   if (isNativeGoogleSignInAvailable()) {
-    return getGoogleIdTokenNative();
+    try {
+      return await getGoogleIdTokenNative();
+    } catch (error) {
+      if (hasWebOAuthClientId() && isNativeConfigError(error)) {
+        return getGoogleIdTokenViaBrowser();
+      }
+      throw error;
+    }
   }
   if (hasWebOAuthClientId()) {
     return getGoogleIdTokenViaBrowser();
@@ -174,6 +212,40 @@ export function describeGoogleAuthError(error: unknown): string {
     }
     return raw;
   }
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) {
+    const raw = error.message;
+    // Common native dev-build misconfigurations. These normally trigger an
+    // automatic fallback to the browser flow (see getGoogleIdToken), so
+    // this only surfaces if that fallback isn't configured either.
+    if (/developer_error|10:|status code: 10/i.test(raw)) {
+      return (
+        "Configuration Google incomplète sur cet appareil (SHA-1 Android non enregistré " +
+        "dans Google Cloud, ou mauvais package name). Renseignez EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID " +
+        "pour activer la connexion via navigateur en secours."
+      );
+    }
+    if (/play services|SERVICE_MISSING|SERVICE_VERSION_UPDATE_REQUIRED/i.test(raw)) {
+      return "Google Play Services est manquant ou trop ancien sur cet appareil.";
+    }
+    if (/url scheme|urlscheme/i.test(raw)) {
+      return (
+        "Il manque le schéma d'URL iOS pour Google Sign-In (EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID) — " +
+        "utilisation de la connexion via navigateur à la place."
+      );
+    }
+    if (/redirect_uri_mismatch/i.test(raw)) {
+      return (
+        "L'adresse de redirection n'est pas autorisée dans Google Cloud pour cette origine. " +
+        "Ajoutez-la aux « Authorized redirect URIs » du client OAuth Web (voir README)."
+      );
+    }
+    if (/invalid_client/i.test(raw)) {
+      return "Client Google invalide. Vérifiez EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID et GOOGLE_CLIENT_ID (même projet Google Cloud).";
+    }
+    if (/access_denied/i.test(raw)) {
+      return "Accès Google refusé. Vous devez autoriser l'application pour continuer.";
+    }
+    return raw;
+  }
   return "Une erreur est survenue avec Google Sign-In.";
 }

@@ -180,6 +180,7 @@ export default function Accueil() {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
         <ActivityIndicator size="large" color="#FF7A00" />
+        <Text style={styles.loadingLabel}>Chargement de Music Room…</Text>
       </SafeAreaView>
     );
   }
@@ -414,7 +415,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#08111F",
   },
-  centered: { alignItems: "center", justifyContent: "center" },
+  centered: { alignItems: "center", justifyContent: "center", gap: 16 },
+  loadingLabel: { color: "#D6DCF1", fontSize: 15 },
   topGlow: {
     position: "absolute",
     top: -110,

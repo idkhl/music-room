@@ -53,7 +53,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshUser().finally(() => setIsLoading(false));
+    let cancelled = false;
+    const failSafe = setTimeout(() => {
+      if (!cancelled) setIsLoading(false);
+    }, 8000);
+
+    refreshUser()
+      .catch(() => undefined)
+      .finally(() => {
+        clearTimeout(failSafe);
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(failSafe);
+    };
   }, [refreshUser]);
 
   const login = useCallback(async (email: string, password: string) => {

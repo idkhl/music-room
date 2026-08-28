@@ -10,7 +10,7 @@ services:
     build:
       context: ./backend
     ports:
-      - "3000:3000"
+      - "0.0.0.0:3000:3000"
     env_file:
       - ./backend/.env
     environment:
@@ -33,9 +33,21 @@ services:
       context: .
       dockerfile: Dockerfile.web
       args:
-        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-http://localhost:3000}
+        # Empty = same-origin (nginx proxies /auth, /users, etc. to the
+        # backend service, see docker/nginx-web.conf). This is what lets a
+        # phone on the same Wi-Fi open http://<lan-ip>:8080 and just work.
+        # NOTE: intentionally a distinct var name from EXPO_PUBLIC_API_URL,
+        # which your root .env may set for local `expo start` (LAN IP) —
+        # that value must NOT leak into the Docker web build.
+        EXPO_PUBLIC_API_URL: ${WEB_DOCKER_API_URL:-}
+        # Docker Compose auto-loads the root .env for ${...} substitution
+        # here, so this picks up the same values `make start` uses — no
+        # extra setup needed as long as backend/.env's GOOGLE_CLIENT_ID
+        # matches the same Google Cloud project.
+        EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID:-}
+        EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID:-}
     ports:
-      - "8080:80"
+      - "0.0.0.0:8080:80"
     depends_on:
       backend:
         condition: service_healthy

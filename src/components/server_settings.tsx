@@ -14,6 +14,11 @@ import {
   setApiBaseUrlOverride,
 } from "../lib/api/client";
 
+/** Empty active URL means "same origin" (Docker web build, proxied by nginx). */
+function displayUrl(url: string): string {
+  return url || "même origine (proxifiée)";
+}
+
 /**
  * Runtime, persisted "server address" setting (subject V.5: mobile app must
  * be able to point at a configurable backend without a rebuild).
@@ -99,7 +104,7 @@ export default function ServerSettings() {
         <View style={styles.headerTextBlock}>
           <Text style={styles.label}>Adresse du serveur</Text>
           <Text style={styles.activeUrl} numberOfLines={1}>
-            {activeUrl} · {hasOverride ? "personnalisée" : "par défaut"}
+            {displayUrl(activeUrl)} · {hasOverride ? "personnalisée" : "par défaut"}
           </Text>
         </View>
         <Text style={styles.chevron}>{isExpanded ? "▲" : "▼"}</Text>

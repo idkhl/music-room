@@ -7,12 +7,27 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --legacy-peer-deps
 
-COPY app.json tsconfig.json ./
+COPY app.config.js tsconfig.json ./
 COPY assets ./assets
 COPY src ./src
 
-ARG EXPO_PUBLIC_API_URL=http://localhost:3000
+# Empty by default: the exported web app then calls same-origin relative
+# paths (e.g. "/auth/login"), which nginx reverse-proxies to the backend
+# container (see docker/nginx-web.conf). This is what makes the app work
+# from a phone browser at http://<lan-ip>:8080 without any extra config.
+# Only set this to a full http(s):// URL if you intentionally want the web
+# build to call a different backend origin.
+ARG EXPO_PUBLIC_API_URL=""
 ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL
+
+# Google Sign-In client IDs must be baked in at export time (Expo inlines
+# EXPO_PUBLIC_* vars into the JS bundle, they don't exist at container
+# runtime). Without these the app correctly hides the Google button because
+# it looks unconfigured — see src/lib/auth/google.ts hasWebOAuthClientId().
+ARG EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=""
+ENV EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=$EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
+ARG EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=""
+ENV EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=$EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
 
 RUN npx expo export --platform web
 

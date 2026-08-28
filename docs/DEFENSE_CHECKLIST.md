@@ -23,9 +23,21 @@ This document maps **subject mandatory V.1–V.8** to what evaluators typically 
 
 - [ ] Laptop charged; phone/simulator charged
 - [ ] Same Wi‑Fi for laptop + phone if using Expo Go on device
-- [ ] Terminal 1: `cd backend && cargo run` → `http://localhost:3000/docs` OK
-- [ ] Terminal 2: `npx expo start` (simulator or Expo Go)
-- [ ] Backup: web `w` in Expo (needs backend + Deezer proxy routes)
+- [ ] One terminal: `make start` → wait for the HTTP QR (`http://<lan-ip>:8080`).
+      Scan with the **phone Camera**. First export can take ~1 min; the phone
+      load after that should be fast (production JS, not Metro).
+      **No cargo / low disk:** use `make start-tunnel` instead (backend
+      Docker only + `expo start -c --tunnel` on the host).
+- [ ] Backup: `make docker-demo` — same URL pattern `:8080`, scan with Camera.
+      Leave containers up (`make docker-down` to stop).
+- [ ] Before the defense: on the phone, turn OFF iCloud Private Relay for
+      that Wi‑Fi network (Settings > Wi‑Fi > (i) > Private Relay), and turn
+      off any VPN / ad‑blocker (AdGuard, NextDNS, MDM). Both silently route
+      traffic away from the local network, which looks like an infinite
+      "loading" page even though the app and server are fine — see
+      `scripts/network-tips.sh` / README troubleshooting section.
+- [ ] Fallback if the venue Wi‑Fi isolates clients: enable Personal Hotspot
+      on the phone and connect the laptop to it instead.
 
 ### Documents to have open
 
@@ -197,7 +209,7 @@ Public route measured; auth routes documented as reproducible with `TOKEN=... ./
 |-------|--------|------------------|
 | Track Vote UI | Not on mobile | 2/3 rule + backend tested |
 | Facebook login | Not implemented | Google OR Facebook |
-| Google on Expo Go | Best-effort | Redirect URI must match your LAN IP; Web + native dev build are the reliable demo paths |
+| Google on a phone via LAN IP | Not possible via web flow | Google bans raw IP hosts as redirect URIs (only `localhost` is exempt) — use `make start-tunnel` (Expo `--tunnel`), native dev build, or email/password on LAN |
 | Full album playback | No | Deezer preview only, by design |
 | Ramp-up auth routes | Not all measured | Script + methodology in RAMPUP.md |
 | `license_token` on commands | Stored, not enforced | Documented limitation |

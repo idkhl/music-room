@@ -29,7 +29,18 @@ function metroDevHost(): string | undefined {
  * unless the user has set a runtime override (see `setApiBaseUrlOverride`).
  */
 export function resolveApiBaseUrl(): string {
-  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  const rawEnvUrl = process.env.EXPO_PUBLIC_API_URL;
+  const envUrl = rawEnvUrl?.trim();
+
+  // The Docker web build (docker/nginx-web.conf) sets EXPO_PUBLIC_API_URL to
+  // an explicit empty string to mean "same origin": nginx reverse-proxies
+  // /auth, /users, etc. to the backend container, so a relative fetch(path)
+  // just works — including from a phone browser that only knows :8080.
+  // This must win over the localhost/LAN defaults below, which would be
+  // wrong on a phone opening the web build.
+  if (rawEnvUrl === "" && Platform.OS === "web") {
+    return "";
+  }
 
   if (envUrl && !isDeviceLocalhost(envUrl)) {
     return stripTrailingSlash(envUrl);
@@ -47,6 +58,15 @@ export function resolveApiBaseUrl(): string {
   }
 
   return "http://localhost:3000";
+}
+
+/** Human-readable base URL for error messages ("" means same-origin web). */
+function describeBaseUrl(baseUrl: string): string {
+  if (baseUrl) return baseUrl;
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return `${window.location.origin} (same origin)`;
+  }
+  return "this page's server";
 }
 
 /** Build-time / auto-detected default, ignoring any runtime override. */
@@ -170,7 +190,7 @@ function parseJsonBody(
     const preview = raw.slice(0, 80).replace(/\s+/g, " ");
     throw new ApiError(
       status,
-      `Server returned a non-JSON response (${baseUrl}${path}). ` +
+      `Server returned a non-JSON response (${describeBaseUrl(baseUrl)}${path}). ` +
         "Check that the backend is running on port 3000 and reachable from this device. " +
         (preview ? `Preview: ${preview}` : ""),
     );
@@ -196,18 +216,30 @@ export async function apiFetch<T>(
   }
 
   let response: Response;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
   try {
     response = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
     });
-  } catch {
+  } catch (error) {
+    const timedOut =
+      (error instanceof Error && error.name === "AbortError") ||
+      (typeof DOMException !== "undefined" &&
+        error instanceof DOMException &&
+        error.name === "AbortError");
     throw new ApiError(
       0,
-      `Cannot reach the backend at ${baseUrl}. ` +
-        "Start it with `cargo run` in backend/, or corrigez l'adresse du serveur dans les réglages.",
+      timedOut
+        ? `Le serveur à ${describeBaseUrl(baseUrl)} met trop de temps à répondre.`
+        : `Cannot reach the backend at ${describeBaseUrl(baseUrl)}. ` +
+            "Start it with `cargo run` in backend/, or corrigez l'adresse du serveur dans les réglages.",
     );
+  } finally {
+    clearTimeout(timeout);
   }
 
   const raw = await response.text();
