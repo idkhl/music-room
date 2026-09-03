@@ -2,12 +2,12 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import Screen from "../components/screen";
 import ScreenHeader from "../components/screen_header";
 import { getMyActionLogs } from "../lib/api/logs";
 import { ApiError } from "../lib/api/client";
@@ -82,14 +82,14 @@ export default function ActivityLog() {
 
   if (isAuthLoading) {
     return (
-      <SafeAreaView style={[styles.screen, styles.centered]}>
+      <Screen centered>
         <ActivityIndicator size="large" color="#FF7A00" />
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <Screen>
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
       <ScreenHeader title="Journal d'activité" />
@@ -152,7 +152,7 @@ export default function ActivityLog() {
           )}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 

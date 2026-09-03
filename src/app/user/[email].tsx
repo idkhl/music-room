@@ -3,18 +3,19 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import Screen from "../../components/screen";
 import ScreenHeader from "../../components/screen_header";
 import { ApiError } from "../../lib/api/client";
 import * as userApi from "../../lib/api/user";
 import { useAuth } from "../../lib/auth/AuthContext";
 import { normalizeRouteParam } from "../../lib/navigation";
+import { usePlaybackBottomInset } from "../../lib/playback/usePlaybackBottomInset";
 import type { Friendship, UserProfile } from "../../lib/types";
 
 type Relationship = "self" | "friends" | "incoming" | "outgoing" | "none";
@@ -43,6 +44,7 @@ export default function UserProfileScreen() {
   const [isSendingRequest, setIsSendingRequest] = useState(false);
   const [isAccepting, setIsAccepting] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
+  const bottomInset = usePlaybackBottomInset();
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
@@ -124,15 +126,15 @@ export default function UserProfileScreen() {
 
   if (isAuthLoading || isLoading) {
     return (
-      <SafeAreaView style={[styles.screen, styles.centered]}>
+      <Screen centered>
         <ActivityIndicator size="large" color="#FF7A00" />
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   if (loadError || !profile) {
     return (
-      <SafeAreaView style={styles.screen}>
+      <Screen>
         <ScreenHeader title="Profil" />
         <View style={styles.centered}>
           <Text style={styles.errorText}>
@@ -141,7 +143,7 @@ export default function UserProfileScreen() {
               : loadError || "Profil introuvable."}
           </Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
@@ -151,12 +153,14 @@ export default function UserProfileScreen() {
   const genres = parseGenres(profile.music_preferences);
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <Screen>
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
       <ScreenHeader title="Profil" />
 
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContainer, { paddingBottom: bottomInset }]}
+      >
         <View style={styles.headerCard}>
           {profile.avatar_url ? (
             <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
@@ -259,7 +263,7 @@ export default function UserProfileScreen() {
           </View>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 

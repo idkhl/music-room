@@ -2,7 +2,6 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Screen from "../components/screen";
 import ScreenHeader from "../components/screen_header";
 import { ApiError } from "../lib/api/client";
 import * as userApi from "../lib/api/user";
@@ -73,7 +73,10 @@ export default function Friends() {
 
   const handleSendRequest = async (): Promise<void> => {
     const email = normalizeEmail(requestEmail);
-    if (!email) return;
+    if (!email) {
+      setStatusMessage("Veuillez saisir une adresse e-mail.");
+      return;
+    }
 
     setIsSendingRequest(true);
     setStatusMessage("");
@@ -112,14 +115,14 @@ export default function Friends() {
 
   if (isAuthLoading) {
     return (
-      <SafeAreaView style={[styles.screen, styles.centered]}>
+      <Screen centered>
         <ActivityIndicator size="large" color="#FF7A00" />
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <Screen>
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
       <ScreenHeader title="Amis" />
@@ -188,7 +191,9 @@ export default function Friends() {
                         router.push(`/user/${encodeURIComponent(f.email)}`)
                       }
                     >
-                      <Text style={styles.friendEmail}>{f.email}</Text>
+                      <Text style={styles.friendEmail} numberOfLines={1}>
+                        {f.email}
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.acceptButton}
@@ -217,7 +222,9 @@ export default function Friends() {
                       router.push(`/user/${encodeURIComponent(f.email)}`)
                     }
                   >
-                    <Text style={styles.friendEmail}>{f.email}</Text>
+                    <Text style={styles.friendEmail} numberOfLines={1}>
+                      {f.email}
+                    </Text>
                     <Text style={styles.pendingText}>En attente</Text>
                   </TouchableOpacity>
                 ))}
@@ -241,7 +248,9 @@ export default function Friends() {
                       router.push(`/user/${encodeURIComponent(f.email)}`)
                     }
                   >
-                    <Text style={styles.friendEmail}>{f.email}</Text>
+                    <Text style={styles.friendEmail} numberOfLines={1}>
+                      {f.email}
+                    </Text>
                     <Text style={styles.viewProfileText}>Voir le profil →</Text>
                   </TouchableOpacity>
                 ))
@@ -250,7 +259,7 @@ export default function Friends() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -347,8 +356,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  friendEmail: { color: "#F6F8FF", fontSize: 14, fontWeight: "600" },
-  friendEmailTouchable: { flex: 1 },
+  friendEmail: {
+    color: "#F6F8FF",
+    fontSize: 14,
+    fontWeight: "600",
+    flexShrink: 1,
+  },
+  friendEmailTouchable: { flex: 1, minWidth: 0, marginRight: 8 },
   viewProfileText: { color: "#8CC6FF", fontSize: 12, fontWeight: "700" },
   pendingText: { color: "#8C92A4", fontSize: 12, fontWeight: "700" },
   acceptButton: {

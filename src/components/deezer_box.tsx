@@ -4,13 +4,13 @@ import {
   FlatList,
   Image,
   Modal,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import Screen from "./screen";
 import { searchDeezerTracks } from "../lib/deezer";
 import type { DeezerTrack } from "../lib/types";
 
@@ -86,7 +86,7 @@ export default function DeezerSearchModal({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
-      <SafeAreaView style={styles.screen}>
+      <Screen style={styles.screen}>
         <View style={styles.header}>
           <Text style={styles.title}>Rechercher sur Deezer</Text>
           <Text style={styles.subtitle}>
@@ -164,7 +164,7 @@ export default function DeezerSearchModal({
             <Text style={styles.validateButtonText}>Ajouter à la playlist</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </Screen>
     </Modal>
   );
 }

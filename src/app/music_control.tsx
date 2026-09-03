@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Modal,
   Platform,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Screen from "../components/screen";
 import ScreenHeader from "../components/screen_header";
 import { ApiError } from "../lib/api/client";
 import { copyText } from "../lib/clipboard";
@@ -177,12 +177,25 @@ export default function MusicControl() {
   const [deleteTarget, setDeleteTarget] = useState<Device | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const pollGuardRef = useRef(createLatestPollGuard());
+  const scrollRef = useRef<ScrollView>(null);
+  const controlPanelYRef = useRef(0);
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
       router.replace("/");
     }
   }, [isAuthLoading, isAuthenticated, router]);
+
+  useEffect(() => {
+    if (!controlDeviceId.trim()) return;
+    const timer = setTimeout(() => {
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, controlPanelYRef.current - 12),
+        animated: true,
+      });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [controlDeviceId]);
 
   const fetchDevices = useCallback(async () => {
     const pollId = pollGuardRef.current.mark();
@@ -440,19 +453,20 @@ export default function MusicControl() {
 
   if (isAuthLoading) {
     return (
-      <SafeAreaView style={[styles.screen, styles.centered]}>
+      <Screen centered>
         <ActivityIndicator size="large" color="#FF7A00" />
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <Screen>
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
       <ScreenHeader title="Contrôle musical" compact />
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.scrollContainer, { paddingBottom: bottomInset }]}
         keyboardShouldPersistTaps="handled"
       >
@@ -478,16 +492,6 @@ export default function MusicControl() {
             </View>
           </View>
         </View>
-
-        {!!controlDeviceId.trim() && selectedDevice && (
-          <RemoteControlPanel
-            device={controlledDevice ?? selectedDevice}
-            isShared={isSharedSelection}
-            error={controlError}
-            onCommand={(action) => void handleSendCommand(action)}
-            onClear={clearControlSelection}
-          />
-        )}
 
         <View style={styles.sectionCard}>
           <Text style={styles.sectionLabel}>Mes appareils</Text>
@@ -693,7 +697,7 @@ export default function MusicControl() {
           <Text style={styles.sectionLabel}>Partagés avec moi</Text>
           <Text style={styles.sectionDescription}>
             Appareils confiés par vos amis. Touchez-en un pour afficher le
-            panneau de contrôle en haut de la page.
+            panneau de contrôle juste en dessous.
           </Text>
 
           {sharedDevices.length === 0 ? (
@@ -766,6 +770,22 @@ export default function MusicControl() {
             </View>
           )}
         </View>
+
+        {!!controlDeviceId.trim() && selectedDevice && (
+          <View
+            onLayout={(event) => {
+              controlPanelYRef.current = event.nativeEvent.layout.y;
+            }}
+          >
+            <RemoteControlPanel
+              device={controlledDevice ?? selectedDevice}
+              isShared={isSharedSelection}
+              error={controlError}
+              onCommand={(action) => void handleSendCommand(action)}
+              onClear={clearControlSelection}
+            />
+          </View>
+        )}
       </ScrollView>
 
       <Modal
@@ -803,7 +823,7 @@ export default function MusicControl() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </Screen>
   );
 }
 

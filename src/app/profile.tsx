@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Screen from "../components/screen";
 import ScreenHeader from "../components/screen_header";
 import ServerSettings from "../components/server_settings";
 import * as authApi from "../lib/api/auth";
@@ -130,14 +130,14 @@ export default function Profile() {
 
   if (isAuthLoading || isLoading || !user) {
     return (
-      <SafeAreaView style={[styles.screen, styles.centered]}>
+      <Screen centered>
         <ActivityIndicator size="large" color="#FF7A00" />
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <Screen>
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
       <ScreenHeader title="Profil" />
@@ -329,7 +329,7 @@ export default function Profile() {
 
         <ServerSettings />
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 

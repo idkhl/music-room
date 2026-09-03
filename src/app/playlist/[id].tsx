@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   FlatList,
   Modal,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,6 +11,7 @@ import {
   View,
 } from "react-native";
 import DeezerSearchModal from "../../components/deezer_box";
+import Screen from "../../components/screen";
 import ScreenHeader from "../../components/screen_header";
 import { ApiError } from "../../lib/api/client";
 import * as playlistsApi from "../../lib/api/playlists";
@@ -39,6 +39,7 @@ export default function PlaylistDetailScreen() {
     loadingPreviewId: activeLoadingPreviewId,
     isQueuePlaying: activeIsQueuePlaying,
     playPreview,
+    togglePause,
     togglePlaylistQueue,
     stopPlayback,
   } = usePlayback();
@@ -261,9 +262,9 @@ export default function PlaylistDetailScreen() {
 
   if (isAuthLoading || isLoading) {
     return (
-      <View style={styles.centerContainer}>
+      <Screen centered>
         <ActivityIndicator size="large" color="#FF7A00" />
-      </View>
+      </Screen>
     );
   }
 
@@ -271,7 +272,7 @@ export default function PlaylistDetailScreen() {
     const isForbidden = loadErrorStatus === 403;
     const isNotFound = loadErrorStatus === 404;
     return (
-      <SafeAreaView style={styles.screen}>
+      <Screen>
         <ScreenHeader />
         <View style={styles.centerContainer}>
           <Text style={styles.errorTitle}>
@@ -287,14 +288,14 @@ export default function PlaylistDetailScreen() {
               : loadError || "Une erreur est survenue. Veuillez réessayer."}
           </Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   const isOwner = playlist.owner_email === user?.email;
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <Screen>
       <ScreenHeader compact />
       <View style={styles.header}>
         <View style={styles.titleRow}>
@@ -389,6 +390,7 @@ export default function PlaylistDetailScreen() {
       </View>
 
       <FlatList
+        style={styles.trackList}
         data={tracks}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[
@@ -417,13 +419,16 @@ export default function PlaylistDetailScreen() {
               </View>
 
               {isPlaying ? (
-                <View style={[styles.playButton, styles.playingButton]}>
+                <TouchableOpacity
+                  style={[styles.playButton, styles.playingButton]}
+                  onPress={() => void togglePause()}
+                >
                   {isResolvingPreview ? (
                     <ActivityIndicator size="small" color="#F6F8FF" />
                   ) : (
-                    <Text style={styles.playButtonText}>♫</Text>
+                    <Text style={styles.playButtonText}>⏸</Text>
                   )}
-                </View>
+                </TouchableOpacity>
               ) : (
                 <TouchableOpacity
                   style={styles.playButton}
@@ -443,18 +448,38 @@ export default function PlaylistDetailScreen() {
               {canEdit && (
                 <>
                   <TouchableOpacity
-                    style={styles.moveButton}
+                    style={[
+                      styles.moveButton,
+                      index === 0 && styles.moveButtonDisabled,
+                    ]}
                     onPress={() => moveTrack(index, -1)}
                     disabled={index === 0}
                   >
-                    <Text style={styles.moveButtonText}>▲</Text>
+                    <Text
+                      style={[
+                        styles.moveButtonText,
+                        index === 0 && styles.moveButtonTextDisabled,
+                      ]}
+                    >
+                      ▲
+                    </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={styles.moveButton}
+                    style={[
+                      styles.moveButton,
+                      index === tracks.length - 1 && styles.moveButtonDisabled,
+                    ]}
                     onPress={() => moveTrack(index, 1)}
                     disabled={index === tracks.length - 1}
                   >
-                    <Text style={styles.moveButtonText}>▼</Text>
+                    <Text
+                      style={[
+                        styles.moveButtonText,
+                        index === tracks.length - 1 && styles.moveButtonTextDisabled,
+                      ]}
+                    >
+                      ▼
+                    </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.removeButton}
@@ -518,7 +543,7 @@ export default function PlaylistDetailScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -603,6 +628,7 @@ const styles = StyleSheet.create({
   playAllButtonActive: { backgroundColor: "#FF8686" },
   playAllButtonText: { color: "#08111F", fontWeight: "800", fontSize: 15 },
   playAllHint: { fontSize: 12, color: "#8C92A4", lineHeight: 16 },
+  trackList: { flex: 1 },
   listContainer: { padding: 20, gap: 4 },
   emptyText: { color: "#8C92A4", fontSize: 14, textAlign: "center", marginTop: 20 },
   trackCard: {
@@ -620,7 +646,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 122, 0, 0.45)",
     backgroundColor: "rgba(255, 122, 0, 0.08)",
   },
-  trackInfo: { flex: 1 },
+  trackInfo: { flex: 1, minWidth: 0 },
   trackTitle: { fontSize: 16, fontWeight: "700", color: "#F6F8FF" },
   trackArtist: { fontSize: 14, color: "#B8C1D9", marginTop: 2 },
   playButton: {
@@ -642,6 +668,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   moveButtonText: { color: "#F6F8FF", fontSize: 12 },
+  moveButtonDisabled: { opacity: 0.35 },
+  moveButtonTextDisabled: { color: "#8C92A4" },
   removeButton: {
     width: 32,
     height: 32,

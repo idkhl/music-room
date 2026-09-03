@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -12,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Screen from "../components/screen";
 import { ApiError } from "../lib/api/client";
 import * as playlistsApi from "../lib/api/playlists";
 import { useAuth } from "../lib/auth/AuthContext";
@@ -113,14 +113,14 @@ export default function Dashboard() {
 
   if (isAuthLoading) {
     return (
-      <SafeAreaView style={[styles.screen, styles.centered]}>
+      <Screen centered>
         <ActivityIndicator size="large" color="#FF7A00" />
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <Screen>
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
 
@@ -170,7 +170,7 @@ export default function Dashboard() {
                 onPress={() => router.push(`/playlist/${playlist.id}`)}
               >
                 <Text style={styles.playlistTitle}>{playlist.title}</Text>
-                <Text style={styles.playlistMeta}>
+                <Text style={styles.playlistMeta} numberOfLines={2}>
                   {playlist.visibility === "public" ? "Publique" : "Privée"}
                   {" • "}
                   {playlist.license === "everyone"
@@ -233,7 +233,7 @@ export default function Dashboard() {
         presentationStyle="pageSheet"
         onRequestClose={() => setIsCreateModalOpen(false)}
       >
-        <SafeAreaView style={styles.modalScreen}>
+        <Screen style={styles.modalScreen}>
           <ScrollView
             contentContainerStyle={styles.modalContainer}
             keyboardShouldPersistTaps="handled"
@@ -297,9 +297,9 @@ export default function Dashboard() {
               <Text style={styles.cancelButtonText}>Annuler</Text>
             </TouchableOpacity>
           </ScrollView>
-        </SafeAreaView>
+        </Screen>
       </Modal>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
