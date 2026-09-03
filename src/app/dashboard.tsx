@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -15,6 +15,7 @@ import {
 import { ApiError } from "../lib/api/client";
 import * as playlistsApi from "../lib/api/playlists";
 import { useAuth } from "../lib/auth/AuthContext";
+import { createLatestPollGuard } from "../lib/poll";
 import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 import type { Playlist } from "../lib/types";
 
@@ -36,6 +37,7 @@ export default function Dashboard() {
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState("");
   const bottomInset = usePlaybackBottomInset();
+  const pollGuardRef = useRef(createLatestPollGuard());
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
@@ -44,18 +46,23 @@ export default function Dashboard() {
   }, [isAuthLoading, isAuthenticated, router]);
 
   const fetchPlaylists = useCallback(async () => {
+    const pollId = pollGuardRef.current.mark();
     try {
       const data = await playlistsApi.listPlaylists();
+      if (!pollGuardRef.current.isLatest(pollId)) return;
       setPlaylists(data);
       setLoadError("");
     } catch (error) {
+      if (!pollGuardRef.current.isLatest(pollId)) return;
       setLoadError(
         error instanceof ApiError
           ? error.message
           : "Impossible de charger les playlists.",
       );
     } finally {
-      setIsLoadingPlaylists(false);
+      if (pollGuardRef.current.isLatest(pollId)) {
+        setIsLoadingPlaylists(false);
+      }
     }
   }, []);
 

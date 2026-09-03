@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
-import { getToken } from "../auth/session";
+import { clearToken, getToken } from "../auth/session";
 
 const API_BASE_URL_OVERRIDE_KEY = "musicroom.api_base_url_override";
 
@@ -156,6 +156,23 @@ export class ApiError extends Error {
   }
 }
 
+type SessionInvalidHandler = () => void;
+let sessionInvalidHandler: SessionInvalidHandler | null = null;
+
+/** Called when the backend rejects the JWT (expired / invalid). */
+export function setSessionInvalidHandler(
+  handler: SessionInvalidHandler | null,
+): void {
+  sessionInvalidHandler = handler;
+}
+
+function isAuthFailure(status: number, message: string): boolean {
+  return (
+    status === 401 ||
+    (status === 400 && /invalid token/i.test(message))
+  );
+}
+
 function platformHeader(): string {
   if (Platform.OS === "ios") return "iOS";
   if (Platform.OS === "android") return "Android";
@@ -189,8 +206,8 @@ function assertApiBaseUrlAllowedForWeb(baseUrl: string): void {
   if (window.location.protocol === "https:" && baseUrl.startsWith("http://")) {
     throw new ApiError(
       0,
-      "Cette page est en HTTPS (tunnel Expo) : le navigateur bloque un backend en http://. " +
-        "Mettez une URL ngrok en https:// dans « Adresse du serveur », puis réessayez.",
+      "Cette page utilise HTTPS mais le serveur est configuré en HTTP. " +
+        "Modifiez « Adresse du serveur » avec une URL sécurisée (https://), puis réessayez.",
     );
   }
 }
@@ -203,21 +220,20 @@ function describeNetworkFailure(baseUrl: string, error: unknown): string {
     baseUrl.startsWith("http://")
   ) {
     return (
-      "Cette page est en HTTPS (tunnel Expo) : le navigateur bloque un backend en http://. " +
-      "Mettez une URL ngrok en https:// dans « Adresse du serveur », puis réessayez."
+      "Cette page utilise HTTPS mais le serveur est configuré en HTTP. " +
+      "Modifiez « Adresse du serveur » avec une URL sécurisée (https://), puis réessayez."
     );
   }
   const raw = error instanceof Error ? error.message : String(error);
   if (/failed to fetch|networkerror|network request failed/i.test(raw)) {
     return (
       `Impossible de joindre le serveur à ${describeBaseUrl(baseUrl)}. ` +
-      "Vérifiez que le backend tourne (make docker-backend) et que « Adresse du serveur » " +
-      "pointe vers la bonne URL (https ngrok si vous êtes sur une page HTTPS)."
+      "Vérifiez que le serveur est accessible et que « Adresse du serveur » est correcte."
     );
   }
   return (
-    `Cannot reach the backend at ${describeBaseUrl(baseUrl)}. ` +
-    "Start it with `cargo run` in backend/, or corrigez l'adresse du serveur dans les réglages."
+    `Impossible de joindre le serveur à ${describeBaseUrl(baseUrl)}. ` +
+    "Vérifiez l'adresse du serveur dans les réglages."
   );
 }
 
@@ -263,9 +279,10 @@ export async function apiFetch<T>(
 
   if (auth) {
     const token = await getToken();
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
+    if (!token) {
+      throw new ApiError(401, "Session expirée. Reconnectez-vous.");
     }
+    headers.Authorization = `Bearer ${token}`;
   }
 
   let response: Response;
@@ -302,6 +319,10 @@ export async function apiFetch<T>(
       data && typeof data === "object" && "error" in data
         ? String((data as { error: unknown }).error)
         : `Request failed with status ${response.status}`;
+    if (auth && isAuthFailure(response.status, message)) {
+      await clearToken();
+      sessionInvalidHandler?.();
+    }
     throw new ApiError(response.status, message);
   }
 

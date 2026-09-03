@@ -17,15 +17,15 @@ import { ApiError } from "../../lib/api/client";
 import * as playlistsApi from "../../lib/api/playlists";
 import { useAuth } from "../../lib/auth/AuthContext";
 import { deezerTrackExternalUri } from "../../lib/deezer";
+import { normalizeEmail } from "../../lib/email";
 import { normalizeRouteParam } from "../../lib/navigation";
+import { createLatestPollGuard } from "../../lib/poll";
 import { usePlayback } from "../../lib/playback/PlaybackContext";
 import { usePlaybackBottomInset } from "../../lib/playback/usePlaybackBottomInset";
 import { canEditPlaylist } from "../../lib/playlists/permissions";
 import type { DeezerTrack, Playlist, PlaylistTrack } from "../../lib/types";
 
 const POLL_INTERVAL_MS = 3000;
-
-const normalizeEmail = (value: string): string => value.trim().toLowerCase();
 
 export default function PlaylistDetailScreen() {
   const params = useLocalSearchParams<{ id: string | string[] }>();
@@ -58,6 +58,7 @@ export default function PlaylistDetailScreen() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [loadErrorStatus, setLoadErrorStatus] = useState<number | null>(null);
   const isMutatingRef = useRef(false);
+  const pollGuardRef = useRef(createLatestPollGuard());
 
   const isThisPlaylistActive = !!playlistId && isActivePlaylist(playlistId);
   const playingTrackId = isThisPlaylistActive ? activePlayingTrackId : null;
@@ -76,22 +77,27 @@ export default function PlaylistDetailScreen() {
 
   const fetchPlaylist = useCallback(async () => {
     if (!playlistId || isMutatingRef.current) return;
+    const pollId = pollGuardRef.current.mark();
     try {
       const [meta, trackList] = await Promise.all([
         playlistsApi.getPlaylist(playlistId),
         playlistsApi.listPlaylistTracks(playlistId),
       ]);
+      if (!pollGuardRef.current.isLatest(pollId)) return;
       setPlaylist(meta);
       setTracks(trackList);
       setLoadError("");
       setLoadErrorStatus(null);
     } catch (error) {
+      if (!pollGuardRef.current.isLatest(pollId)) return;
       setLoadError(
         error instanceof ApiError ? error.message : "Impossible de charger la playlist.",
       );
       setLoadErrorStatus(error instanceof ApiError ? error.status : null);
     } finally {
-      setIsLoading(false);
+      if (pollGuardRef.current.isLatest(pollId)) {
+        setIsLoading(false);
+      }
     }
   }, [playlistId]);
 
@@ -112,6 +118,7 @@ export default function PlaylistDetailScreen() {
     setIsSearchOpen(false);
     setActionError("");
     isMutatingRef.current = true;
+    let added = 0;
     try {
       for (const track of selected) {
         await playlistsApi.addPlaylistTrack(playlistId, {
@@ -119,12 +126,23 @@ export default function PlaylistDetailScreen() {
           artist: track.artist?.name ?? null,
           external_uri: deezerTrackExternalUri(track),
         });
+        added += 1;
       }
       await fetchPlaylist();
     } catch (error) {
-      setActionError(
-        error instanceof ApiError ? error.message : "Impossible d'ajouter le morceau.",
-      );
+      if (added > 0) {
+        await fetchPlaylist();
+        setActionError(
+          `${added}/${selected.length} morceau(x) ajouté(s). ` +
+            (error instanceof ApiError
+              ? error.message
+              : "Certaines pistes n'ont pas pu être ajoutées."),
+        );
+      } else {
+        setActionError(
+          error instanceof ApiError ? error.message : "Impossible d'ajouter le morceau.",
+        );
+      }
     } finally {
       isMutatingRef.current = false;
     }

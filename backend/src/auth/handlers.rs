@@ -7,6 +7,7 @@ use crate::auth::google::verify_google_id_token;
 use crate::auth::jwt::{TokenClaims, issue_jwt, new_opaque_token};
 use crate::auth::mailer::Mailer;
 use crate::auth::AppState;
+use crate::db::normalize_email;
 use crate::error::AuthErrorResponse;
 use crate::middleware::check_login_rate;
 use axum::{Json, extract::State};
@@ -33,24 +34,25 @@ pub async fn register_handler(
     if payload.client_email.is_empty() || payload.client_password.is_empty() {
         return Err(AuthErrorResponse::MissingCredentials);
     }
-    if state.db.get_user_by_email(&payload.client_email).await.is_ok() {
+    let email = normalize_email(&payload.client_email)?;
+    if state.db.get_user_by_email(&email).await.is_ok() {
         return Err(AuthErrorResponse::UserAlreadyExists);
     }
 
     state
         .db
-        .add_password_user(&payload.client_email, &payload.client_password)
+        .add_password_user(&email, &payload.client_password)
         .await?;
 
     let token = new_opaque_token();
     let expires_at = (Utc::now() + Duration::hours(1)).timestamp();
     state
         .db
-        .store_verification_token(&payload.client_email, &token, expires_at)
+        .store_verification_token(&email, &token, expires_at)
         .await?;
 
     mailer(&state)?
-        .send_verification(&payload.client_email, &token, &state.config.app_base_url)
+        .send_verification(&email, &token, &state.config.app_base_url)
         .await?;
 
     // No JWT until email is verified and the user signs in via /auth/login.
@@ -77,9 +79,10 @@ pub async fn login_handler(
     if payload.client_email.is_empty() || payload.client_password.is_empty() {
         return Err(AuthErrorResponse::MissingCredentials);
     }
-    check_login_rate(&state, &payload.client_email)?;
+    let email = normalize_email(&payload.client_email)?;
+    check_login_rate(&state, &email)?;
 
-    let user = match state.db.get_user_by_email(&payload.client_email).await {
+    let user = match state.db.get_user_by_email(&email).await {
         Ok(u) => u,
         Err(AuthErrorResponse::UserNotFoundInUsers(_)) => {
             return Err(AuthErrorResponse::WrongCredentials);
@@ -100,7 +103,7 @@ pub async fn login_handler(
         return Err(AuthErrorResponse::EmailNotVerified);
     }
 
-    let access_token = issue_jwt(&payload.client_email, &state.coding_keys)?;
+    let access_token = issue_jwt(&email, &state.coding_keys)?;
     Ok(Json(AccessTokenResponseBody::bearer(access_token)))
 }
 
@@ -262,9 +265,11 @@ pub async fn google_auth_handler(
         &state.config.google_verify_mode,
     )
     .await?;
-    let email = info
-        .email
-        .ok_or(AuthErrorResponse::GoogleTokenInvalid)?;
+    let email = normalize_email(
+        &info
+            .email
+            .ok_or(AuthErrorResponse::GoogleTokenInvalid)?,
+    )?;
 
     if let Some(existing) = state.db.get_user_by_google_sub(&info.sub).await? {
         let access_token = issue_jwt(&existing.client_email, &state.coding_keys)?;
@@ -274,6 +279,11 @@ pub async fn google_auth_handler(
     match state.db.get_user_by_email(&email).await {
         Ok(user) => {
             if user.google_sub.is_none() {
+                if user.client_password.is_some() {
+                    return Err(AuthErrorResponse::BadRequest(
+                        "An account with this email already exists. Sign in with your password, then link Google from your profile.".into(),
+                    ));
+                }
                 state.db.set_google_sub(&email, &info.sub).await?;
             } else if user.google_sub.as_deref() != Some(&info.sub) {
                 return Err(AuthErrorResponse::GoogleAccountConflict);

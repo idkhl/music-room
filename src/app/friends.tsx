@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   SafeAreaView,
@@ -14,6 +14,8 @@ import ScreenHeader from "../components/screen_header";
 import { ApiError } from "../lib/api/client";
 import * as userApi from "../lib/api/user";
 import { useAuth } from "../lib/auth/AuthContext";
+import { normalizeEmail } from "../lib/email";
+import { createLatestPollGuard } from "../lib/poll";
 import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 import type { Friendship } from "../lib/types";
 
@@ -32,6 +34,7 @@ export default function Friends() {
   const [isSendingRequest, setIsSendingRequest] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [busyEmail, setBusyEmail] = useState<string | null>(null);
+  const pollGuardRef = useRef(createLatestPollGuard());
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
@@ -45,14 +48,19 @@ export default function Friends() {
   };
 
   const fetchFriends = useCallback(async () => {
+    const pollId = pollGuardRef.current.mark();
     try {
       const data = await userApi.listFriends();
+      if (!pollGuardRef.current.isLatest(pollId)) return;
       setFriendships(data);
       setLoadError("");
     } catch (error) {
+      if (!pollGuardRef.current.isLatest(pollId)) return;
       setLoadError(describeError(error));
     } finally {
-      setIsLoading(false);
+      if (pollGuardRef.current.isLatest(pollId)) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
@@ -64,7 +72,7 @@ export default function Friends() {
   }, [isAuthenticated, fetchFriends]);
 
   const handleSendRequest = async (): Promise<void> => {
-    const email = requestEmail.trim();
+    const email = normalizeEmail(requestEmail);
     if (!email) return;
 
     setIsSendingRequest(true);

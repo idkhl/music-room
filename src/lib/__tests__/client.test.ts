@@ -93,7 +93,7 @@ describe("apiFetch", () => {
 
     await expect(apiFetch("/auth/login")).rejects.toMatchObject({
       status: 0,
-      message: expect.stringContaining("Cannot reach the backend"),
+      message: expect.stringContaining("Impossible de joindre le serveur"),
     });
   });
 

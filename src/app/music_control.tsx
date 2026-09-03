@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -17,6 +17,8 @@ import { ApiError } from "../lib/api/client";
 import { copyText } from "../lib/clipboard";
 import * as devicesApi from "../lib/api/devices";
 import { useAuth } from "../lib/auth/AuthContext";
+import { normalizeEmail } from "../lib/email";
+import { createLatestPollGuard } from "../lib/poll";
 import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 import type { Device, Grant } from "../lib/types";
 
@@ -47,10 +49,6 @@ function formatLastAction(
   if (!action) return null;
   const label = ACTION_LABELS[action.toLowerCase()] ?? action;
   return value ? `${label} (${value})` : label;
-}
-
-function normalizeEmail(value: string): string {
-  return value.trim().toLowerCase();
 }
 
 function isValidEmail(value: string): boolean {
@@ -178,6 +176,7 @@ export default function MusicControl() {
   const [manualDeviceId, setManualDeviceId] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Device | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const pollGuardRef = useRef(createLatestPollGuard());
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
@@ -186,11 +185,13 @@ export default function MusicControl() {
   }, [isAuthLoading, isAuthenticated, router]);
 
   const fetchDevices = useCallback(async () => {
+    const pollId = pollGuardRef.current.mark();
     try {
       const [owned, shared] = await Promise.all([
         devicesApi.listDevices(),
         devicesApi.listSharedDevices(),
       ]);
+      if (!pollGuardRef.current.isLatest(pollId)) return;
       setDevices(owned);
       setSharedDevices(shared);
       setDevicesError("");
@@ -202,15 +203,19 @@ export default function MusicControl() {
             .catch(() => [device.id, []] as const),
         ),
       );
+      if (!pollGuardRef.current.isLatest(pollId)) return;
       setGrants(Object.fromEntries(grantLists));
     } catch (error) {
+      if (!pollGuardRef.current.isLatest(pollId)) return;
       setDevicesError(
         error instanceof ApiError
           ? error.message
           : "Impossible de charger les appareils.",
       );
     } finally {
-      setIsLoadingDevices(false);
+      if (pollGuardRef.current.isLatest(pollId)) {
+        setIsLoadingDevices(false);
+      }
     }
   }, []);
 

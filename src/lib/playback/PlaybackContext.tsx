@@ -84,6 +84,17 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const isPausedRef = useRef(false);
   const appliedCommandRef = useRef<Record<string, string>>({});
   const seededCommandsRef = useRef(false);
+  const remoteCommandNoticeShownRef = useRef(false);
+
+  const notifyRemoteCommandBlocked = useCallback(() => {
+    if (remoteCommandNoticeShownRef.current) return;
+    remoteCommandNoticeShownRef.current = true;
+    Alert.alert(
+      "Contrôle à distance",
+      "Ouvrez une playlist et appuyez sur « Lire la playlist » avant d'envoyer play/pause/next.",
+      [{ text: "OK", onPress: () => { remoteCommandNoticeShownRef.current = false; } }],
+    );
+  }, []);
 
   const [playlistId, setPlaylistId] = useState<string | null>(null);
   const [playlistTitle, setPlaylistTitle] = useState<string | null>(null);
@@ -434,7 +445,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           await soundRef.current.playAsync();
           return;
         }
-        if (tracksRef.current.length === 0 || !playlistIdRef.current) return;
+        if (tracksRef.current.length === 0 || !playlistIdRef.current) {
+          notifyRemoteCommandBlocked();
+          return;
+        }
         isQueuePlayingRef.current = true;
         setIsQueuePlaying(true);
         const currentId = playingTrackIdRef.current;
@@ -446,15 +460,30 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (normalized === "next") {
+        if (tracksRef.current.length === 0 || !playlistIdRef.current) {
+          notifyRemoteCommandBlocked();
+          return;
+        }
         await skipToNext();
         return;
       }
 
       if (normalized === "previous" || normalized === "prev") {
+        if (tracksRef.current.length === 0 || !playlistIdRef.current) {
+          notifyRemoteCommandBlocked();
+          return;
+        }
         await skipToPrevious();
       }
     },
-    [pausePlayback, playTrackAtIndex, resumePlayback, skipToNext, skipToPrevious],
+    [
+      notifyRemoteCommandBlocked,
+      pausePlayback,
+      playTrackAtIndex,
+      resumePlayback,
+      skipToNext,
+      skipToPrevious,
+    ],
   );
 
   // Apply delegated device commands globally (owner need not stay on Music Control).

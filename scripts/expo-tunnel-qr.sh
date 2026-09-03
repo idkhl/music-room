@@ -45,11 +45,11 @@ pick_exp_direct_url_from_log() {
 }
 
 pick_exp_direct_url_from_ngrok_api() {
-  curl -fsS http://127.0.0.1:4040/api/tunnels 2>/dev/null | python3 - <<'PY'
+  curl -fsS http://127.0.0.1:4040/api/tunnels 2>/dev/null | python3 -c "
 import json, re, sys
 
 pattern = re.compile(
-    r"^(?:https://|exp://|http://)([a-zA-Z0-9][a-zA-Z0-9._-]*\.exp\.direct)(?::\d+)?(?:/.*)?$"
+    r'^(?:https://|exp://|http://)([a-zA-Z0-9][a-zA-Z0-9._-]*\.exp\.direct)(?::\d+)?(?:/.*)?$'
 )
 
 try:
@@ -57,15 +57,15 @@ try:
 except json.JSONDecodeError:
     sys.exit(0)
 
-for tunnel in data.get("tunnels", []):
-    url = tunnel.get("public_url", "")
-    if ".exp.direct" not in url:
+for tunnel in data.get('tunnels', []):
+    url = tunnel.get('public_url', '')
+    if '.exp.direct' not in url:
         continue
     m = pattern.match(url.strip())
     if m:
-        print(f"https://{m.group(1)}")
+        print(f'https://{m.group(1)}')
         break
-PY
+" 2>/dev/null || true
 }
 
 print_qr_once() {

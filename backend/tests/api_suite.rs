@@ -214,6 +214,30 @@ async fn auth_google_login_link_and_invalid() {
 }
 
 #[tokio::test]
+async fn auth_google_rejects_existing_password_account() {
+    let t = setup_app().await;
+    register_verified(&t, "carol@example.com", "secret123").await;
+
+    let (status, body) = request(
+        &t.app,
+        "POST",
+        "/auth/google",
+        Some(json!({"id_token": "test:gsub9:carol@example.com"})),
+        None,
+    )
+    .await;
+    assert_eq!(status, 400, "{body}");
+    assert!(
+        body["error"]
+            .as_str()
+            .unwrap_or("")
+            .to_lowercase()
+            .contains("password"),
+        "{body}"
+    );
+}
+
+#[tokio::test]
 async fn invalid_bearer_rejected() {
     let t = setup_app().await;
     let (status, body) = request(&t.app, "GET", "/user/me", None, Some("not-a-jwt")).await;

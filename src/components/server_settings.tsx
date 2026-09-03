@@ -13,6 +13,7 @@ import {
   getApiBaseUrlOverride,
   setApiBaseUrlOverride,
 } from "../lib/api/client";
+import { useAuth } from "../lib/auth/AuthContext";
 
 /** Empty active URL means "same origin" (Docker web build, proxied by nginx). */
 function displayUrl(url: string): string {
@@ -24,6 +25,7 @@ function displayUrl(url: string): string {
  * be able to point at a configurable backend without a rebuild).
  */
 export default function ServerSettings() {
+  const { logout } = useAuth();
   const [activeUrl, setActiveUrl] = useState("");
   const [hasOverride, setHasOverride] = useState(false);
   const [draft, setDraft] = useState("");
@@ -61,11 +63,19 @@ export default function ServerSettings() {
     }
     setIsSaving(true);
     try {
+      const previous = activeUrl;
       const applied = await setApiBaseUrlOverride(draft);
       setActiveUrl(applied);
       setHasOverride(true);
       setDraft(applied);
-      setMessage(`Adresse enregistrée : ${applied}`);
+      if (applied !== previous) {
+        await logout();
+        setMessage(
+          `Adresse enregistrée : ${displayUrl(applied)}. Reconnectez-vous sur ce serveur.`,
+        );
+      } else {
+        setMessage(`Adresse enregistrée : ${displayUrl(applied)}`);
+      }
     } catch (error) {
       setIsError(true);
       setMessage(

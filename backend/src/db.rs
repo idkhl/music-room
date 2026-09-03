@@ -5,6 +5,16 @@ use uuid::Uuid;
 
 const HASH_COST: u32 = bcrypt::DEFAULT_COST;
 
+pub fn normalize_email(email: &str) -> Result<String, AuthErrorResponse> {
+    let normalized = email.trim().to_lowercase();
+    if normalized.is_empty() || !normalized.contains('@') {
+        return Err(AuthErrorResponse::BadRequest(
+            "Invalid email address".into(),
+        ));
+    }
+    Ok(normalized)
+}
+
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct UsersRow {
     pub client_email: String,
@@ -227,14 +237,15 @@ impl SqlxService {
     }
 
     pub async fn get_user_by_email(&self, email: &str) -> Result<UsersRow, AuthErrorResponse> {
+        let email = normalize_email(email)?;
         sqlx::query_as::<_, UsersRow>(
             "SELECT client_email, client_password, email_verified, google_sub, display_name, avatar_url, bio_friends, phone, private_notes, music_preferences
-             FROM users WHERE client_email = $1",
+             FROM users WHERE LOWER(client_email) = $1",
         )
-        .bind(email)
+        .bind(&email)
         .fetch_optional(&self.sqlite_pool)
         .await?
-        .ok_or_else(|| AuthErrorResponse::UserNotFoundInUsers(email.to_string()))
+        .ok_or_else(|| AuthErrorResponse::UserNotFoundInUsers(email))
     }
 
     pub async fn get_user_by_google_sub(
@@ -256,13 +267,14 @@ impl SqlxService {
         email: &str,
         password: &str,
     ) -> Result<(), AuthErrorResponse> {
+        let email = normalize_email(email)?;
         let now = Utc::now().timestamp();
         let hash = bcrypt::hash(password, HASH_COST).map_err(|_| AuthErrorResponse::TokenCreation)?;
         sqlx::query(
             "INSERT INTO users (client_email, client_password, email_verified, google_sub, created_at, updated_at)
              VALUES ($1, $2, 0, NULL, $3, $3)",
         )
-        .bind(email)
+        .bind(&email)
         .bind(hash)
         .bind(now)
         .execute(&self.sqlite_pool)
@@ -275,12 +287,13 @@ impl SqlxService {
         email: &str,
         google_sub: &str,
     ) -> Result<(), AuthErrorResponse> {
+        let email = normalize_email(email)?;
         let now = Utc::now().timestamp();
         sqlx::query(
             "INSERT INTO users (client_email, client_password, email_verified, google_sub, created_at, updated_at)
              VALUES ($1, NULL, 1, $2, $3, $3)",
         )
-        .bind(email)
+        .bind(&email)
         .bind(google_sub)
         .bind(now)
         .execute(&self.sqlite_pool)
@@ -447,9 +460,11 @@ impl SqlxService {
             .bind(update.display_name).bind(update.avatar_url).bind(update.bio_friends).bind(update.phone).bind(update.private_notes).bind(update.music_preferences).bind(Utc::now().timestamp()).bind(email).execute(&self.sqlite_pool).await?; Ok(())
     }
     pub async fn create_friend_request(&self, from: &str, to: &str) -> Result<(), AuthErrorResponse> {
+        let from = normalize_email(from)?;
+        let to = normalize_email(to)?;
         if from == to { return Err(AuthErrorResponse::BadRequest("Cannot friend yourself".into())); }
-        self.get_user_by_email(to).await?;
-        sqlx::query("INSERT INTO friendships(requester_email,addressee_email,status,created_at) VALUES($1,$2,'pending',$3)").bind(from).bind(to).bind(Utc::now().timestamp()).execute(&self.sqlite_pool).await.map_err(|e| match e { sqlx::Error::Database(d) if d.is_unique_violation() => AuthErrorResponse::Conflict("Friend request already exists".into()), x => x.into() })?; Ok(())
+        self.get_user_by_email(&to).await?;
+        sqlx::query("INSERT INTO friendships(requester_email,addressee_email,status,created_at) VALUES($1,$2,'pending',$3)").bind(&from).bind(&to).bind(Utc::now().timestamp()).execute(&self.sqlite_pool).await.map_err(|e| match e { sqlx::Error::Database(d) if d.is_unique_violation() => AuthErrorResponse::Conflict("Friend request already exists".into()), x => x.into() })?; Ok(())
     }
     pub async fn accept_friend_request(&self, accepter: &str, requester: &str) -> Result<(), AuthErrorResponse> {
         let result=sqlx::query("UPDATE friendships SET status='accepted' WHERE requester_email=$1 AND addressee_email=$2 AND status='pending'").bind(requester).bind(accepter).execute(&self.sqlite_pool).await?;
@@ -463,14 +478,15 @@ impl SqlxService {
     pub async fn create_event(&self, owner:&str,title:&str,visibility:&str,license:&str,starts:Option<i64>,ends:Option<i64>,lat:Option<f64>,lng:Option<f64>,radius:Option<f64>)->Result<EventRow,AuthErrorResponse>{let id=Uuid::new_v4().to_string();sqlx::query("INSERT INTO events VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)").bind(&id).bind(owner).bind(title).bind(visibility).bind(license).bind(starts).bind(ends).bind(lat).bind(lng).bind(radius).bind(Utc::now().timestamp()).execute(&self.sqlite_pool).await?;self.get_event(&id).await}
     pub async fn get_event(&self,id:&str)->Result<EventRow,AuthErrorResponse>{sqlx::query_as("SELECT * FROM events WHERE id=$1").bind(id).fetch_optional(&self.sqlite_pool).await?.ok_or_else(||AuthErrorResponse::NotFound("Event not found".into()))}
     pub async fn list_events_visible_to(&self,email:&str)->Result<Vec<EventRow>,AuthErrorResponse>{Ok(sqlx::query_as("SELECT DISTINCT e.* FROM events e LEFT JOIN event_invites i ON i.event_id=e.id WHERE e.visibility='public' OR e.owner_email=$1 OR i.email=$1 ORDER BY e.created_at DESC").bind(email).fetch_all(&self.sqlite_pool).await?)}
-    pub async fn invite_to_event(&self,id:&str,owner:&str,email:&str)->Result<(),AuthErrorResponse>{let e=self.get_event(id).await?;if e.owner_email!=owner{return Err(AuthErrorResponse::Forbidden("Only the owner may invite".into()))}sqlx::query("INSERT OR IGNORE INTO event_invites VALUES($1,$2)").bind(id).bind(email).execute(&self.sqlite_pool).await?;Ok(())}
+    pub async fn invite_to_event(&self,id:&str,owner:&str,email:&str)->Result<(),AuthErrorResponse>{let email=normalize_email(email)?;let e=self.get_event(id).await?;if e.owner_email!=owner{return Err(AuthErrorResponse::Forbidden("Only the owner may invite".into()))}self.get_user_by_email(&email).await?;sqlx::query("INSERT OR IGNORE INTO event_invites VALUES($1,$2)").bind(id).bind(&email).execute(&self.sqlite_pool).await?;Ok(())}
     pub async fn is_event_invited(&self,id:&str,email:&str)->Result<bool,AuthErrorResponse>{Ok(sqlx::query_scalar::<_,i64>("SELECT COUNT(*) FROM event_invites WHERE event_id=$1 AND email=$2").bind(id).bind(email).fetch_one(&self.sqlite_pool).await?>0)}
     pub async fn can_view_event(&self,email:&str,e:&EventRow)->Result<bool,AuthErrorResponse>{Ok(e.visibility=="public"||e.owner_email==email||self.is_event_invited(&e.id,email).await?)}
     pub async fn can_vote_on_event(&self,email:&str,e:&EventRow,lat:Option<f64>,lng:Option<f64>)->Result<bool,AuthErrorResponse>{if !self.can_view_event(email,e).await? {return Ok(false)} if e.license!="geo_time"{return Ok(e.license=="everyone"||e.owner_email==email||self.is_event_invited(&e.id,email).await?)} let now=Utc::now().timestamp(); if e.starts_at.is_some_and(|s|now<s)||e.ends_at.is_some_and(|x|now>x){return Ok(false)} match (e.lat,e.lng,e.radius_m,lat,lng){(Some(a),Some(b),Some(r),Some(c),Some(d))=>Ok(haversine_m(a,b,c,d)<=r),_=>Ok(false)}}
-    pub async fn suggest_track(&self,event:&str,email:&str,title:&str,artist:Option<&str>,uri:Option<&str>)->Result<TrackRow,AuthErrorResponse>{let e=self.get_event(event).await?;if !self.can_view_event(email,&e).await?{return Err(AuthErrorResponse::Forbidden("Cannot access event".into()))}let id=Uuid::new_v4().to_string();let pos: i64=sqlx::query_scalar("SELECT COALESCE(MAX(position),-1)+1 FROM event_tracks WHERE event_id=$1").bind(event).fetch_one(&self.sqlite_pool).await?;sqlx::query("INSERT INTO event_tracks VALUES($1,$2,$3,$4,$5,$6,$7)").bind(&id).bind(event).bind(email).bind(title).bind(artist).bind(uri).bind(pos).execute(&self.sqlite_pool).await?;self.event_track(&id).await}
-    async fn event_track(&self,id:&str)->Result<TrackRow,AuthErrorResponse>{sqlx::query_as("SELECT t.id,t.title,t.artist,t.external_uri,t.position,t.suggested_by,COUNT(v.voter_email) vote_count FROM event_tracks t LEFT JOIN event_votes v ON v.track_id=t.id WHERE t.id=$1 GROUP BY t.id").bind(id).fetch_optional(&self.sqlite_pool).await?.ok_or_else(||AuthErrorResponse::NotFound("Track not found".into()))}
-    pub async fn list_event_playlist_with_votes(&self,id:&str)->Result<Vec<TrackRow>,AuthErrorResponse>{Ok(sqlx::query_as("SELECT t.id,t.title,t.artist,t.external_uri,t.position,t.suggested_by,COUNT(v.voter_email) vote_count FROM event_tracks t LEFT JOIN event_votes v ON v.track_id=t.id WHERE t.event_id=$1 GROUP BY t.id ORDER BY vote_count DESC,t.position ASC").bind(id).fetch_all(&self.sqlite_pool).await?)}
-    pub async fn vote_track(&self,event:&str,track:&str,email:&str)->Result<(),AuthErrorResponse>{sqlx::query("INSERT OR IGNORE INTO event_votes VALUES($1,$2,$3)").bind(event).bind(track).bind(email).execute(&self.sqlite_pool).await?;Ok(())}
+    pub async fn can_suggest_track(&self,email:&str,e:&EventRow)->Result<bool,AuthErrorResponse>{if e.owner_email==email{return Ok(true)} if !self.can_view_event(email,e).await?{return Ok(false)} match e.license.as_str(){"everyone"=>Ok(true),"invitees"=>self.is_event_invited(&e.id,email).await,"geo_time"=>Ok(true),_=>Ok(false)}}
+    pub async fn suggest_track(&self,event:&str,email:&str,title:&str,artist:Option<&str>,uri:Option<&str>)->Result<TrackRow,AuthErrorResponse>{let e=self.get_event(event).await?;if !self.can_suggest_track(email,&e).await?{return Err(AuthErrorResponse::Forbidden("Cannot suggest tracks for this event".into()))}let id=Uuid::new_v4().to_string();let pos: i64=sqlx::query_scalar("SELECT COALESCE(MAX(position),-1)+1 FROM event_tracks WHERE event_id=$1").bind(event).fetch_one(&self.sqlite_pool).await?;sqlx::query("INSERT INTO event_tracks VALUES($1,$2,$3,$4,$5,$6,$7)").bind(&id).bind(event).bind(email).bind(title).bind(artist).bind(uri).bind(pos).execute(&self.sqlite_pool).await?;self.event_track(event,&id).await}
+    async fn event_track(&self,event_id:&str,id:&str)->Result<TrackRow,AuthErrorResponse>{sqlx::query_as("SELECT t.id,t.title,t.artist,t.external_uri,t.position,t.suggested_by,COUNT(v.voter_email) vote_count FROM event_tracks t LEFT JOIN event_votes v ON v.track_id=t.id AND v.event_id=t.event_id WHERE t.id=$1 AND t.event_id=$2 GROUP BY t.id").bind(id).bind(event_id).fetch_optional(&self.sqlite_pool).await?.ok_or_else(||AuthErrorResponse::NotFound("Track not found".into()))}
+    pub async fn list_event_playlist_with_votes(&self,id:&str)->Result<Vec<TrackRow>,AuthErrorResponse>{Ok(sqlx::query_as("SELECT t.id,t.title,t.artist,t.external_uri,t.position,t.suggested_by,COUNT(v.voter_email) vote_count FROM event_tracks t LEFT JOIN event_votes v ON v.track_id=t.id AND v.event_id=t.event_id WHERE t.event_id=$1 GROUP BY t.id ORDER BY vote_count DESC,t.position ASC").bind(id).fetch_all(&self.sqlite_pool).await?)}
+    pub async fn vote_track(&self,event:&str,track:&str,email:&str)->Result<(),AuthErrorResponse>{let exists:i64=sqlx::query_scalar("SELECT COUNT(*) FROM event_tracks WHERE id=$1 AND event_id=$2").bind(track).bind(event).fetch_one(&self.sqlite_pool).await?;if exists==0{return Err(AuthErrorResponse::NotFound("Track not found in this event".into()))}sqlx::query("INSERT OR IGNORE INTO event_votes VALUES($1,$2,$3)").bind(event).bind(track).bind(email).execute(&self.sqlite_pool).await?;Ok(())}
     pub async fn unvote_track(&self,event:&str,track:&str,email:&str)->Result<(),AuthErrorResponse>{sqlx::query("DELETE FROM event_votes WHERE event_id=$1 AND track_id=$2 AND voter_email=$3").bind(event).bind(track).bind(email).execute(&self.sqlite_pool).await?;Ok(())}
     pub async fn delete_event(&self,id:&str,owner:&str)->Result<(),AuthErrorResponse>{let r=sqlx::query("DELETE FROM events WHERE id=$1 AND owner_email=$2").bind(id).bind(owner).execute(&self.sqlite_pool).await?;if r.rows_affected()==0{return Err(AuthErrorResponse::Forbidden("Only the owner may delete".into()))}sqlx::query("DELETE FROM event_tracks WHERE event_id=$1").bind(id).execute(&self.sqlite_pool).await?;Ok(())}
     pub async fn create_playlist(&self,owner:&str,title:&str,visibility:&str,license:&str)->Result<PlaylistRow,AuthErrorResponse>{let id=Uuid::new_v4().to_string();sqlx::query("INSERT INTO playlists VALUES($1,$2,$3,$4,$5,$6)").bind(&id).bind(owner).bind(title).bind(visibility).bind(license).bind(Utc::now().timestamp()).execute(&self.sqlite_pool).await?;self.get_playlist(&id).await}
@@ -483,7 +499,7 @@ impl SqlxService {
     pub async fn add_track(&self,id:&str,title:&str,artist:Option<&str>,uri:Option<&str>)->Result<PlaylistTrackRow,AuthErrorResponse>{let tid=Uuid::new_v4().to_string();let pos:i64=sqlx::query_scalar("SELECT COALESCE(MAX(position),-1)+1 FROM playlist_tracks WHERE playlist_id=$1").bind(id).fetch_one(&self.sqlite_pool).await?;sqlx::query("INSERT INTO playlist_tracks VALUES($1,$2,$3,$4,$5,$6,$7)").bind(&tid).bind(id).bind(title).bind(artist).bind(uri).bind(pos).bind(Utc::now().timestamp()).execute(&self.sqlite_pool).await?;Ok(sqlx::query_as("SELECT id,title,artist,external_uri,position,updated_at FROM playlist_tracks WHERE id=$1").bind(tid).fetch_one(&self.sqlite_pool).await?)}
     pub async fn list_playlist_tracks(&self,id:&str)->Result<Vec<PlaylistTrackRow>,AuthErrorResponse>{Ok(sqlx::query_as("SELECT id,title,artist,external_uri,position,updated_at FROM playlist_tracks WHERE playlist_id=$1 ORDER BY position").bind(id).fetch_all(&self.sqlite_pool).await?)}
     pub async fn remove_track(&self,id:&str,track:&str)->Result<(),AuthErrorResponse>{sqlx::query("DELETE FROM playlist_tracks WHERE playlist_id=$1 AND id=$2").bind(id).bind(track).execute(&self.sqlite_pool).await?;Ok(())}
-    pub async fn reorder_tracks(&self,id:&str,ids:Vec<String>)->Result<(),AuthErrorResponse>{let mut tx=self.sqlite_pool.begin().await?;for(i,track)in ids.iter().enumerate(){sqlx::query("UPDATE playlist_tracks SET position=$1,updated_at=$2 WHERE playlist_id=$3 AND id=$4").bind(i as i64).bind(Utc::now().timestamp()).bind(id).bind(track).execute(&mut *tx).await?;}tx.commit().await?;Ok(())}
+    pub async fn reorder_tracks(&self,id:&str,ids:Vec<String>)->Result<(),AuthErrorResponse>{if ids.is_empty(){return Ok(());}let existing:Vec<String>=sqlx::query_scalar("SELECT id FROM playlist_tracks WHERE playlist_id=$1 ORDER BY position").bind(id).fetch_all(&self.sqlite_pool).await?;if existing.len()!=ids.len()||ids.iter().any(|track|!existing.contains(track)){return Err(AuthErrorResponse::BadRequest("Track list must include every track exactly once".into()));}let mut tx=self.sqlite_pool.begin().await?;for(i,track)in ids.iter().enumerate(){sqlx::query("UPDATE playlist_tracks SET position=$1,updated_at=$2 WHERE playlist_id=$3 AND id=$4").bind(i as i64).bind(Utc::now().timestamp()).bind(id).bind(track).execute(&mut *tx).await?;}tx.commit().await?;Ok(())}
     pub async fn delete_playlist(&self,id:&str,owner:&str)->Result<(),AuthErrorResponse>{let r=sqlx::query("DELETE FROM playlists WHERE id=$1 AND owner_email=$2").bind(id).bind(owner).execute(&self.sqlite_pool).await?;if r.rows_affected()==0{return Err(AuthErrorResponse::Forbidden("Only owner may delete".into()))}sqlx::query("DELETE FROM playlist_tracks WHERE playlist_id=$1").bind(id).execute(&self.sqlite_pool).await?;Ok(())}
     pub async fn register_device(&self,owner:&str,name:&str,platform:Option<&str>,token:Option<&str>)->Result<DeviceRow,AuthErrorResponse>{let id=Uuid::new_v4().to_string();let now=Utc::now().timestamp();sqlx::query("INSERT INTO user_devices(id,owner_email,device_name,platform,license_token,created_at) VALUES($1,$2,$3,$4,$5,$6)").bind(&id).bind(owner).bind(name).bind(platform).bind(token).bind(now).execute(&self.sqlite_pool).await?;self.get_device(&id).await}
     pub async fn list_devices_for_owner(&self,owner:&str)->Result<Vec<DeviceRow>,AuthErrorResponse>{Ok(sqlx::query_as("SELECT * FROM user_devices WHERE owner_email=$1 ORDER BY created_at DESC").bind(owner).fetch_all(&self.sqlite_pool).await?)}

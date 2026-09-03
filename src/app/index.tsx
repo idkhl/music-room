@@ -2,7 +2,6 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -17,14 +16,10 @@ import { ApiError } from "../lib/api/client";
 import { useAuth } from "../lib/auth/AuthContext";
 import {
   describeGoogleAuthError,
-  getExpoTunnelWebUrl,
   getGoogleIdToken,
-  getGoogleOAuthRedirectUri,
-  isExpoGo,
   isGoogleSignInAvailable,
 } from "../lib/auth/google";
-
-const normalizeEmail = (value: string): string => value.trim().toLowerCase();
+import { normalizeEmail } from "../lib/email";
 
 export default function Accueil() {
   const [isLogin, setIsLogin] = useState(true);
@@ -59,7 +54,24 @@ export default function Accueil() {
   }, [email, password, isSubmitting]);
 
   const describeError = (error: unknown): string => {
-    if (error instanceof ApiError) return error.message;
+    if (error instanceof ApiError) {
+      if (error.status === 429) {
+        return "Trop de tentatives. Patientez une minute puis réessayez.";
+      }
+      if (
+        error.status === 400 &&
+        /already exists.*password/i.test(error.message)
+      ) {
+        return "Un compte existe déjà avec cet e-mail. Connectez-vous avec votre mot de passe, puis associez Google depuis le profil.";
+      }
+      if (
+        error.status === 400 &&
+        /use Google Sign-In/i.test(error.message)
+      ) {
+        return "Ce compte utilise Google Sign-In. Cliquez sur « Continuer avec Google ».";
+      }
+      return error.message;
+    }
     if (error instanceof Error) return error.message;
     return "Une erreur est survenue. Veuillez réessayer.";
   };
@@ -370,18 +382,6 @@ export default function Accueil() {
             </View>
           )}
 
-          {isExpoGo() && (
-            <View style={styles.expoGoBanner}>
-              <Text style={styles.expoGoBannerTitle}>Démo sur téléphone</Text>
-              <Text style={styles.expoGoBannerText}>
-                Expo Go ne supporte pas Google Sign-In (adresse exp://). Utilisez
-                e-mail / mot de passe ici avec l’URL ngrok dans « Adresse du serveur
-                », ou ouvrez l’app dans Safari
-                {getExpoTunnelWebUrl() ? ` : ${getExpoTunnelWebUrl()}` : " (URL https://….exp.direct affichée dans le terminal Expo)"}.
-              </Text>
-            </View>
-          )}
-
           {isGoogleSignInAvailable() && (
             <>
               <View style={styles.dividerContainer}>
@@ -401,19 +401,6 @@ export default function Accueil() {
                   <Text style={styles.socialButtonText}>Continuer avec Google</Text>
                 )}
               </TouchableOpacity>
-              {Platform.OS === "web" && (
-                <Text style={styles.oauthHint}>
-                  Google Cloud Console (origines + redirect) :{" "}
-                  {getGoogleOAuthRedirectUri()}
-                  {"\n"}
-                  Client OAuth Web (doit correspondre au .env) :{" "}
-                  {process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.slice(0, 12) ??
-                    "?"}
-                  …
-                  {process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.slice(-30) ??
-                    ""}
-                </Text>
-              )}
             </>
           )}
         </View>
@@ -608,33 +595,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   googleButton: { backgroundColor: "#202A3D" },
-  expoGoBanner: {
-    marginTop: 12,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: "rgba(17, 196, 182, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(17, 196, 182, 0.35)",
-    gap: 6,
-  },
-  expoGoBannerTitle: {
-    color: "#11C4B6",
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  expoGoBannerText: {
-    color: "#B8C1D9",
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  oauthHint: {
-    color: "#8CC6FF",
-    fontSize: 11,
-    lineHeight: 16,
-    textAlign: "center",
-    marginTop: 8,
-    paddingHorizontal: 8,
-  },
   socialButtonText: { color: "white", fontWeight: "800" },
   featureGrid: {
     flexDirection: "row",

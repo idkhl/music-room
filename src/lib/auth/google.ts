@@ -38,32 +38,8 @@ export function isGoogleSignInAvailable(): boolean {
   return isNativeGoogleSignInAvailable() || hasWebOAuthClientId();
 }
 
-/** True when running inside the Expo Go app (not a dev build, not web). */
-export function isExpoGo(): boolean {
-  return Constants.appOwnership === "expo";
-}
-
-/**
- * When Metro runs with --tunnel, hostUri is often `*.exp.direct:…`.
- * That HTTPS URL is what you open in Safari on a phone (not Expo Go).
- */
-export function getExpoTunnelWebUrl(): string | null {
-  const hostUri =
-    Constants.expoConfig?.hostUri ??
-    (Constants as { linkingUri?: string }).linkingUri;
-  if (!hostUri) return null;
-
-  const host = hostUri
-    .replace(/^[a-z+]+:\/\//i, "")
-    .split("/")[0]
-    .split(":")[0];
-
-  if (!host.includes("exp.direct")) return null;
-  return `https://${host}`;
-}
-
 /** Exact redirect URI Google expects for the current page (web: browser origin). */
-export function getGoogleOAuthRedirectUri(): string {
+function getGoogleOAuthRedirectUri(): string {
   if (Platform.OS === "web" && typeof window !== "undefined") {
     const origin = window.location.origin;
     // Chrome/Expo sometimes open 127.0.0.1 while Google Console has localhost.
@@ -90,7 +66,7 @@ async function getGoogleIdTokenNative(): Promise<string> {
 
     if (!webClientId) {
       throw new Error(
-        "Google Sign-In n'est pas configuré. Renseignez EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID dans .env (voir .env.example).",
+        "Connexion Google indisponible. Utilisez l'e-mail et le mot de passe.",
       );
     }
 
@@ -134,30 +110,16 @@ async function getGoogleIdTokenViaBrowser(): Promise<string> {
   const clientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
   if (!clientId) {
     throw new Error(
-      "Google Sign-In n'est pas configuré. Renseignez EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID dans .env (voir .env.example).",
+      "Connexion Google indisponible. Utilisez l'e-mail et le mot de passe.",
     );
   }
 
   const redirectUri = getGoogleOAuthRedirectUri();
 
-  if (__DEV__) {
-    console.warn(`[Google OAuth] redirect_uri utilisé : ${redirectUri}`);
-  }
-
-  // In Expo Go, the redirect URI is `exp://<lan-ip>:8081` — it changes with
-  // your network, so it's essentially never registered as an authorized
-  // redirect URI in Google Cloud. Without this check, Google shows its own
-  // opaque "Error 400: redirect_uri_mismatch" page inside the in-app
-  // browser, which looks like a broken/missing app to the user. Fail fast
-  // with a clear French message and a working alternative instead.
   if (redirectUri.startsWith("exp://")) {
-    const tunnelWeb = getExpoTunnelWebUrl();
     throw new Error(
-      "Connexion Google indisponible dans Expo Go (l'adresse de redirection " +
-        `${redirectUri} n'est pas autorisée dans Google Cloud). ` +
-        (tunnelWeb
-          ? `Ouvrez ${tunnelWeb} dans Safari pour utiliser Google, ou connectez-vous par e-mail / mot de passe ici.`
-          : "Ouvrez l'URL https://….exp.direct (tunnel Expo) dans Safari, ou connectez-vous par e-mail / mot de passe."),
+      "Connexion Google indisponible dans cette application. " +
+        "Connectez-vous par e-mail et mot de passe.",
     );
   }
 
@@ -190,7 +152,7 @@ async function getGoogleIdTokenViaBrowser(): Promise<string> {
     const raw =
       result.error?.description || result.error?.message || "La connexion Google a échoué.";
     if (/redirect_uri_mismatch/i.test(raw)) {
-      throw new Error(formatRedirectUriMismatchMessage(redirectUri));
+      throw new Error(formatRedirectUriMismatchMessage());
     }
     throw new Error(raw);
   }
@@ -207,15 +169,11 @@ async function getGoogleIdTokenViaBrowser(): Promise<string> {
   return idToken;
 }
 
-function formatRedirectUriMismatchMessage(redirectUri: string): string {
+function formatRedirectUriMismatchMessage(): string {
   return (
-    "redirect_uri_mismatch : Google attend exactement « " +
-    redirectUri +
-    " » (visible dans la barre d'adresse quand vous cliquez sur Google). " +
-    "Ajoutez cette URL dans les Authorized JavaScript origins ET " +
-    "Authorized redirect URIs du client OAuth Web application " +
-    "(pas le client Android/iOS). Si vous testez sur le Mac avec la touche w, " +
-    "c'est souvent http://localhost:8081 — pas l'URL .exp.direct."
+    "La connexion Google a échoué : cette page n'est pas autorisée. " +
+    "Réessayez depuis l'adresse officielle de l'application, " +
+    "ou connectez-vous par e-mail et mot de passe."
   );
 }
 
@@ -255,7 +213,7 @@ export async function getGoogleIdToken(): Promise<string> {
     return getGoogleIdTokenViaBrowser();
   }
   throw new Error(
-    "Google Sign-In n'est pas disponible. Utilisez un build de développement (expo run:ios / run:android) ou configurez EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID pour le web.",
+    "Connexion Google indisponible sur cet appareil. Utilisez l'e-mail et le mot de passe.",
   );
 }
 
@@ -281,9 +239,8 @@ export function describeGoogleAuthError(error: unknown): string {
     // this only surfaces if that fallback isn't configured either.
     if (/developer_error|10:|status code: 10/i.test(raw)) {
       return (
-        "Configuration Google incomplète sur cet appareil (SHA-1 Android non enregistré " +
-        "dans Google Cloud, ou mauvais package name). Renseignez EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID " +
-        "pour activer la connexion via navigateur en secours."
+        "Connexion Google impossible sur cet appareil. " +
+        "Utilisez l'e-mail et le mot de passe, ou réessayez plus tard."
       );
     }
     if (/play services|SERVICE_MISSING|SERVICE_VERSION_UPDATE_REQUIRED/i.test(raw)) {
@@ -291,18 +248,15 @@ export function describeGoogleAuthError(error: unknown): string {
     }
     if (/url scheme|urlscheme/i.test(raw)) {
       return (
-        "Il manque le schéma d'URL iOS pour Google Sign-In (EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID) — " +
-        "utilisation de la connexion via navigateur à la place."
+        "Connexion Google impossible sur cet appareil. " +
+        "Utilisez l'e-mail et le mot de passe, ou réessayez plus tard."
       );
     }
     if (/redirect_uri_mismatch/i.test(raw)) {
-      const hint = /redirect_uri_mismatch : Google attend exactement/i.test(raw)
-        ? raw
-        : formatRedirectUriMismatchMessage("l'URL affichée dans votre navigateur");
-      return hint;
+      return formatRedirectUriMismatchMessage();
     }
     if (/invalid_client/i.test(raw)) {
-      return "Client Google invalide. Vérifiez EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID et GOOGLE_CLIENT_ID (même projet Google Cloud).";
+      return "Service Google temporairement indisponible. Réessayez plus tard ou connectez-vous par e-mail.";
     }
     if (/access_denied/i.test(raw)) {
       return "Accès Google refusé. Vous devez autoriser l'application pour continuer.";

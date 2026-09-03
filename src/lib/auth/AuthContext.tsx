@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 import * as authApi from "../api/auth";
+import { setSessionInvalidHandler } from "../api/client";
 import * as userApi from "../api/user";
 import type { UserMe } from "../types";
 import { clearToken, getToken, setToken } from "./session";
@@ -53,6 +54,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    setSessionInvalidHandler(() => {
+      void clearToken().then(() => setUser(null));
+    });
+    return () => setSessionInvalidHandler(null);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     const failSafe = setTimeout(() => {
       if (!cancelled) setIsLoading(false);
@@ -74,9 +82,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const { access_token } = await authApi.login(email, password);
     await setToken(access_token);
-    const me = await userApi.getMe();
-    setUser(me);
-    return me;
+    try {
+      const me = await userApi.getMe();
+      setUser(me);
+      return me;
+    } catch (error) {
+      await clearToken();
+      setUser(null);
+      throw error;
+    }
   }, []);
 
   const register = useCallback(async (email: string, password: string) => {
@@ -90,9 +104,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loginWithGoogle = useCallback(async (idToken: string) => {
     const { access_token } = await authApi.googleAuth(idToken);
     await setToken(access_token);
-    const me = await userApi.getMe();
-    setUser(me);
-    return me;
+    try {
+      const me = await userApi.getMe();
+      setUser(me);
+      return me;
+    } catch (error) {
+      await clearToken();
+      setUser(null);
+      throw error;
+    }
   }, []);
 
   const logout = useCallback(async () => {
