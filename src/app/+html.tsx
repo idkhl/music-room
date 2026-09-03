@@ -18,9 +18,14 @@ export default function Root({ children }: PropsWithChildren) {
               html, body, #root {
                 height: 100%;
                 min-height: 100dvh;
+                width: 100%;
+                max-width: 100%;
+                overflow-x: hidden;
+                overscroll-behavior-x: none;
               }
               body {
                 overflow: hidden;
+                touch-action: pan-y pinch-zoom;
                 -webkit-text-size-adjust: 100%;
               }
             `,

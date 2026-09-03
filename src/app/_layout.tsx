@@ -14,7 +14,7 @@ function AppShell() {
   const miniPlayerHeight = useMiniPlayerOverlayHeight();
 
   return (
-    <View style={styles.root}>
+    <View style={styles.appFrame}>
       <View style={[styles.stackHost, { paddingBottom: miniPlayerHeight }]}>
         <Stack
           screenOptions={{
@@ -23,6 +23,7 @@ function AppShell() {
           }}
         />
       </View>
+      {/* Sibling outside stackHost overflow — stays glued to the phone bottom. */}
       <MiniPlayer />
     </View>
   );
@@ -34,7 +35,9 @@ export default function Layout() {
       <StatusBar style="light" translucent={Platform.OS === "android"} />
       <AuthProvider>
         <PlaybackProvider>
-          <AppShell />
+          <View style={styles.root}>
+            <AppShell />
+          </View>
         </PlaybackProvider>
       </AuthProvider>
     </SafeAreaProvider>
@@ -46,12 +49,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#08111F",
     ...Platform.select({
-      web: { minHeight: "100dvh" as unknown as number },
+      web: { minHeight: "100dvh" as unknown as number, width: "100%" } as object,
       default: {},
     }),
   },
+  appFrame: {
+    flex: 1,
+    position: "relative",
+  },
   stackHost: {
     flex: 1,
+    overflow: "hidden",
   },
   stackContent: {
     flex: 1,

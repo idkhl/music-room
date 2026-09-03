@@ -27,8 +27,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: "#08111F",
+    overflow: "hidden",
     ...Platform.select({
-      web: { height: "100%", minHeight: "100dvh" } as object,
+      web: { height: "100%", minHeight: "100dvh", width: "100%" } as object,
       default: {},
     }),
   },

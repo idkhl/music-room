@@ -33,5 +33,5 @@ export default function ScreenBody({ children, keyboard = false, style }: Screen
 export const flexFill = StyleSheet.create({ fill: { flex: 1 } }).fill;
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
+  flex: { flex: 1, overflow: "hidden" },
 });

@@ -4,13 +4,13 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import ScreenScrollView from "../components/screen_scroll_view";
 import ServerSettings from "../components/server_settings";
 import Screen from "../components/screen";
 import * as authApi from "../lib/api/auth";
@@ -212,11 +212,12 @@ export default function Accueil() {
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
 
-      <ScrollView
+      <ScreenScrollView
         style={styles.flex}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
+        bottomExtra={20}
       >
         <View style={styles.heroCard}>
           <Text style={styles.kicker}>Music Room</Text>
@@ -429,7 +430,7 @@ export default function Accueil() {
         </View>
 
         <ServerSettings />
-      </ScrollView>
+      </ScreenScrollView>
       </KeyboardAvoidingView>
     </Screen>
   );

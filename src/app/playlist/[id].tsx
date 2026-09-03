@@ -22,7 +22,7 @@ import { normalizeEmail } from "../../lib/email";
 import { normalizeRouteParam } from "../../lib/navigation";
 import { createLatestPollGuard } from "../../lib/poll";
 import { usePlayback } from "../../lib/playback/PlaybackContext";
-import { useScrollBottomPadding } from "../../lib/playback/usePlaybackBottomInset";
+import { useScrollBottomPadding, useFixedBottomInset } from "../../lib/playback/usePlaybackBottomInset";
 import { canEditPlaylist } from "../../lib/playlists/permissions";
 import type { DeezerTrack, Playlist, PlaylistTrack } from "../../lib/types";
 
@@ -67,6 +67,7 @@ export default function PlaylistDetailScreen() {
   const loadingPreviewId = isThisPlaylistActive ? activeLoadingPreviewId : null;
   const isQueuePlaying = isThisPlaylistActive && activeIsQueuePlaying;
   const bottomInset = useScrollBottomPadding(20);
+  const fixedBottomInset = useFixedBottomInset(12);
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
@@ -499,7 +500,7 @@ export default function PlaylistDetailScreen() {
 
       {canEdit && (
         <TouchableOpacity
-          style={[styles.addTrackButton, { marginBottom: bottomInset }]}
+          style={[styles.addTrackButton, { marginBottom: fixedBottomInset }]}
           onPress={() => setIsSearchOpen(true)}
         >
           <Text style={styles.addTrackButtonText}>Ajouter depuis Deezer</Text>
