@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as WebBrowser from "expo-web-browser";
-import { View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import MiniPlayer from "../components/mini_player";
 import { AuthProvider } from "../lib/auth/AuthContext";
@@ -17,8 +17,15 @@ export default function Layout() {
       <StatusBar style="light" />
       <AuthProvider>
         <PlaybackProvider>
-          <View style={{ flex: 1 }}>
-            <Stack screenOptions={{ headerShown: false }} />
+          <View style={styles.root}>
+            <View style={styles.stackHost}>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: styles.stackContent,
+                }}
+              />
+            </View>
             <MiniPlayer />
           </View>
         </PlaybackProvider>
@@ -26,3 +33,22 @@ export default function Layout() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#08111F",
+    overflow: "hidden",
+    ...Platform.select({
+      web: { minHeight: "100vh" as unknown as number },
+      default: {},
+    }),
+  },
+  stackHost: {
+    flex: 1,
+  },
+  stackContent: {
+    flex: 1,
+    backgroundColor: "#08111F",
+  },
+});

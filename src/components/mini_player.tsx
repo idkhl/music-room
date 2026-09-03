@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   MINI_PLAYER_HEIGHT,
   usePlayback,
@@ -15,7 +15,6 @@ import {
 
 export default function MiniPlayer() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const {
     playlistId,
     playlistTitle,
@@ -41,82 +40,80 @@ export default function MiniPlayer() {
 
   return (
     <View
-      style={[
-        styles.wrapper,
-        { paddingBottom: Math.max(insets.bottom, 10) },
-        Platform.OS === "web"
-          ? ({ boxShadow: "0 -4px 24px rgba(255, 122, 0, 0.18)" } as object)
-          : null,
-      ]}
+      style={styles.shell}
+      pointerEvents="box-none"
+      collapsable={false}
     >
-      <View style={styles.accentBar} />
+      <SafeAreaView edges={["bottom"]} style={styles.wrapper}>
+        <View style={styles.accentBar} />
 
-      <View style={styles.container}>
-        <TouchableOpacity
-          style={styles.mainTap}
-          onPress={() => router.push(`/playlist/${playlistId}`)}
-          activeOpacity={0.85}
-        >
-          <View style={[styles.artwork, isPlayingNow && styles.artworkActive]}>
-            {loadingPreviewId ? (
-              <ActivityIndicator size="small" color="#FF7A00" />
-            ) : (
-              <Text style={styles.artworkIcon}>{isPaused ? "⏸" : "♫"}</Text>
-            )}
-          </View>
-
-          <View style={styles.textBlock}>
-            <View style={styles.titleRow}>
-              <Text style={styles.nowPlayingBadge}>En lecture</Text>
+        <View style={styles.container}>
+          <TouchableOpacity
+            style={styles.mainTap}
+            onPress={() => router.push(`/playlist/${playlistId}`)}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.artwork, isPlayingNow && styles.artworkActive]}>
+              {loadingPreviewId ? (
+                <ActivityIndicator size="small" color="#FF7A00" />
+              ) : (
+                <Text style={styles.artworkIcon}>{isPaused ? "⏸" : "♫"}</Text>
+              )}
             </View>
-            <Text style={styles.trackTitle} numberOfLines={1}>
-              {currentTrackTitle ?? "Chargement…"}
-            </Text>
-            <Text style={styles.subtitle} numberOfLines={1}>
-              {currentTrackArtist ? `${currentTrackArtist} · ` : ""}
-              {subtitle}
-              {isPaused ? " · En pause" : ""}
-            </Text>
+
+            <View style={styles.textBlock}>
+              <View style={styles.titleRow}>
+                <Text style={styles.nowPlayingBadge}>En lecture</Text>
+              </View>
+              <Text style={styles.trackTitle} numberOfLines={1}>
+                {currentTrackTitle ?? "Chargement…"}
+              </Text>
+              <Text style={styles.subtitle} numberOfLines={1}>
+                {currentTrackArtist ? `${currentTrackArtist} · ` : ""}
+                {subtitle}
+                {isPaused ? " · En pause" : ""}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.controls}>
+            <TouchableOpacity
+              style={styles.controlButton}
+              onPress={() => void skipToPrevious()}
+              disabled={!!loadingPreviewId}
+              accessibilityLabel="Morceau précédent"
+            >
+              <Text style={styles.controlButtonText}>⏮</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.controlButton, styles.playButton]}
+              onPress={() => void togglePause()}
+              disabled={!!loadingPreviewId}
+              accessibilityLabel={isPaused ? "Reprendre" : "Pause"}
+            >
+              <Text style={styles.playButtonText}>{isPaused ? "▶" : "⏸"}</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.controlButton}
+              onPress={() => void skipToNext()}
+              disabled={!!loadingPreviewId}
+              accessibilityLabel="Morceau suivant"
+            >
+              <Text style={styles.controlButtonText}>⏭</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.stopButton}
+              onPress={() => void stopPlayback()}
+              accessibilityLabel="Arrêter la lecture"
+            >
+              <Text style={styles.stopButtonText}>⏹</Text>
+            </TouchableOpacity>
           </View>
-        </TouchableOpacity>
-
-        <View style={styles.controls}>
-          <TouchableOpacity
-            style={styles.controlButton}
-            onPress={() => void skipToPrevious()}
-            disabled={!!loadingPreviewId}
-            accessibilityLabel="Morceau précédent"
-          >
-            <Text style={styles.controlButtonText}>⏮</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.controlButton, styles.playButton]}
-            onPress={() => void togglePause()}
-            disabled={!!loadingPreviewId}
-            accessibilityLabel={isPaused ? "Reprendre" : "Pause"}
-          >
-            <Text style={styles.playButtonText}>{isPaused ? "▶" : "⏸"}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.controlButton}
-            onPress={() => void skipToNext()}
-            disabled={!!loadingPreviewId}
-            accessibilityLabel="Morceau suivant"
-          >
-            <Text style={styles.controlButtonText}>⏭</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.stopButton}
-            onPress={() => void stopPlayback()}
-            accessibilityLabel="Arrêter la lecture"
-          >
-            <Text style={styles.stopButtonText}>⏹</Text>
-          </TouchableOpacity>
         </View>
-      </View>
+      </SafeAreaView>
     </View>
   );
 }
@@ -124,11 +121,22 @@ export default function MiniPlayer() {
 export { MINI_PLAYER_HEIGHT };
 
 const styles = StyleSheet.create({
-  wrapper: {
-    position: "absolute",
+  shell: {
+    ...Platform.select({
+      web: {
+        position: "fixed",
+      },
+      default: {
+        position: "absolute",
+      },
+    }),
     left: 0,
     right: 0,
     bottom: 0,
+    zIndex: 1000,
+    elevation: 24,
+  },
+  wrapper: {
     overflow: "hidden",
     backgroundColor: "#101B30",
     borderTopWidth: 1,
