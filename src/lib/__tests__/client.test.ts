@@ -113,6 +113,22 @@ describe("apiFetch", () => {
     expect(url).toBe("http://192.168.1.42:4000/user/me");
   });
 
+  it("sends ngrok-skip-browser-warning when the base URL is ngrok", async () => {
+    await setApiBaseUrlOverride("https://abc123.ngrok-free.dev");
+
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      text: async () => JSON.stringify({ ok: true }),
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await apiFetch("/auth/login", { auth: false });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const headers = options.headers as Record<string, string>;
+    expect(headers["ngrok-skip-browser-warning"]).toBe("true");
+  });
+
   it("clearing the override falls back to the default base URL", async () => {
     await setApiBaseUrlOverride("http://192.168.1.42:4000");
     await setApiBaseUrlOverride(null);

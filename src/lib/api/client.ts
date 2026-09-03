@@ -170,6 +170,14 @@ function deviceHeaders(): Record<string, string> {
   };
 }
 
+/** ngrok free tier returns an HTML warning page unless this header is set. */
+function ngrokHeaders(baseUrl: string): Record<string, string> {
+  if (/ngrok/i.test(baseUrl)) {
+    return { "ngrok-skip-browser-warning": "true" };
+  }
+  return {};
+}
+
 type ApiFetchOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
@@ -206,6 +214,7 @@ export async function apiFetch<T>(
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...deviceHeaders(),
+    ...ngrokHeaders(baseUrl),
   };
 
   if (auth) {
