@@ -178,6 +178,49 @@ function ngrokHeaders(baseUrl: string): Record<string, string> {
   return {};
 }
 
+/**
+ * Browsers block HTTPS pages (Expo tunnel web) from calling http:// backends
+ * (localhost, LAN IP, or http ngrok) — fetch fails with a generic NetworkError.
+ */
+function assertApiBaseUrlAllowedForWeb(baseUrl: string): void {
+  if (Platform.OS !== "web" || typeof window === "undefined" || !baseUrl) {
+    return;
+  }
+  if (window.location.protocol === "https:" && baseUrl.startsWith("http://")) {
+    throw new ApiError(
+      0,
+      "Cette page est en HTTPS (tunnel Expo) : le navigateur bloque un backend en http://. " +
+        "Mettez une URL ngrok en https:// dans « Adresse du serveur », puis réessayez.",
+    );
+  }
+}
+
+function describeNetworkFailure(baseUrl: string, error: unknown): string {
+  if (
+    Platform.OS === "web" &&
+    typeof window !== "undefined" &&
+    window.location.protocol === "https:" &&
+    baseUrl.startsWith("http://")
+  ) {
+    return (
+      "Cette page est en HTTPS (tunnel Expo) : le navigateur bloque un backend en http://. " +
+      "Mettez une URL ngrok en https:// dans « Adresse du serveur », puis réessayez."
+    );
+  }
+  const raw = error instanceof Error ? error.message : String(error);
+  if (/failed to fetch|networkerror|network request failed/i.test(raw)) {
+    return (
+      `Impossible de joindre le serveur à ${describeBaseUrl(baseUrl)}. ` +
+      "Vérifiez que le backend tourne (make docker-backend) et que « Adresse du serveur » " +
+      "pointe vers la bonne URL (https ngrok si vous êtes sur une page HTTPS)."
+    );
+  }
+  return (
+    `Cannot reach the backend at ${describeBaseUrl(baseUrl)}. ` +
+    "Start it with `cargo run` in backend/, or corrigez l'adresse du serveur dans les réglages."
+  );
+}
+
 type ApiFetchOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
@@ -210,6 +253,7 @@ export async function apiFetch<T>(
   { method = "GET", body, auth = true }: ApiFetchOptions = {},
 ): Promise<T> {
   const baseUrl = await getActiveApiBaseUrl();
+  assertApiBaseUrlAllowedForWeb(baseUrl);
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -244,8 +288,7 @@ export async function apiFetch<T>(
       0,
       timedOut
         ? `Le serveur à ${describeBaseUrl(baseUrl)} met trop de temps à répondre.`
-        : `Cannot reach the backend at ${describeBaseUrl(baseUrl)}. ` +
-            "Start it with `cargo run` in backend/, or corrigez l'adresse du serveur dans les réglages.",
+        : describeNetworkFailure(baseUrl, error),
     );
   } finally {
     clearTimeout(timeout);

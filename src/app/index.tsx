@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -17,6 +18,7 @@ import { useAuth } from "../lib/auth/AuthContext";
 import {
   describeGoogleAuthError,
   getGoogleIdToken,
+  getGoogleOAuthRedirectUri,
   isGoogleSignInAvailable,
 } from "../lib/auth/google";
 
@@ -385,6 +387,12 @@ export default function Accueil() {
                   <Text style={styles.socialButtonText}>Continuer avec Google</Text>
                 )}
               </TouchableOpacity>
+              {Platform.OS === "web" && (
+                <Text style={styles.oauthHint}>
+                  Google Cloud Console (origines + redirect) :{" "}
+                  {getGoogleOAuthRedirectUri()}
+                </Text>
+              )}
             </>
           )}
         </View>
@@ -579,6 +587,14 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   googleButton: { backgroundColor: "#202A3D" },
+  oauthHint: {
+    color: "#8CC6FF",
+    fontSize: 11,
+    lineHeight: 16,
+    textAlign: "center",
+    marginTop: 8,
+    paddingHorizontal: 8,
+  },
   socialButtonText: { color: "white", fontWeight: "800" },
   featureGrid: {
     flexDirection: "row",

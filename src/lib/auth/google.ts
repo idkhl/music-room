@@ -35,6 +35,14 @@ export function isGoogleSignInAvailable(): boolean {
   return isNativeGoogleSignInAvailable() || hasWebOAuthClientId();
 }
 
+/** Exact redirect URI Google expects for the current page (web: browser origin). */
+export function getGoogleOAuthRedirectUri(): string {
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    return window.location.origin;
+  }
+  return AuthSession.makeRedirectUri();
+}
+
 async function getGoogleIdTokenNative(): Promise<string> {
   const {
     GoogleSignin,
@@ -98,10 +106,10 @@ async function getGoogleIdTokenViaBrowser(): Promise<string> {
     );
   }
 
-  const redirectUri = AuthSession.makeRedirectUri();
+  const redirectUri = getGoogleOAuthRedirectUri();
 
   if (__DEV__) {
-    console.info(`[Google OAuth] redirect_uri utilisé : ${redirectUri}`);
+    console.warn(`[Google OAuth] redirect_uri utilisé : ${redirectUri}`);
   }
 
   // In Expo Go, the redirect URI is `exp://<lan-ip>:8081` — it changes with
