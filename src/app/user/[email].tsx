@@ -3,19 +3,19 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import Screen from "../../components/screen";
+import ScreenBody from "../../components/screen_body";
 import ScreenHeader from "../../components/screen_header";
+import ScreenScrollView from "../../components/screen_scroll_view";
 import { ApiError } from "../../lib/api/client";
 import * as userApi from "../../lib/api/user";
 import { useAuth } from "../../lib/auth/AuthContext";
 import { normalizeRouteParam } from "../../lib/navigation";
-import { usePlaybackBottomInset } from "../../lib/playback/usePlaybackBottomInset";
 import type { Friendship, UserProfile } from "../../lib/types";
 
 type Relationship = "self" | "friends" | "incoming" | "outgoing" | "none";
@@ -44,7 +44,6 @@ export default function UserProfileScreen() {
   const [isSendingRequest, setIsSendingRequest] = useState(false);
   const [isAccepting, setIsAccepting] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
-  const bottomInset = usePlaybackBottomInset();
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
@@ -158,9 +157,8 @@ export default function UserProfileScreen() {
       <View style={styles.bottomGlow} />
       <ScreenHeader title="Profil" />
 
-      <ScrollView
-        contentContainerStyle={[styles.scrollContainer, { paddingBottom: bottomInset }]}
-      >
+      <ScreenBody>
+        <ScreenScrollView contentContainerStyle={styles.scrollContainer}>
         <View style={styles.headerCard}>
           {profile.avatar_url ? (
             <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
@@ -262,7 +260,8 @@ export default function UserProfileScreen() {
             </TouchableOpacity>
           </View>
         )}
-      </ScrollView>
+        </ScreenScrollView>
+      </ScreenBody>
     </Screen>
   );
 }
@@ -292,7 +291,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 20,
     paddingTop: 20,
-    paddingBottom: 40,
     gap: 14,
   },
   headerCard: {

@@ -11,18 +11,20 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Screen from "../components/screen";
+import ScreenScrollView from "../components/screen_scroll_view";
 import { ApiError } from "../lib/api/client";
 import * as playlistsApi from "../lib/api/playlists";
 import { useAuth } from "../lib/auth/AuthContext";
 import { createLatestPollGuard } from "../lib/poll";
-import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 import type { Playlist } from "../lib/types";
 
 const POLL_INTERVAL_MS = 4000;
 
 export default function Dashboard() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user, isAuthenticated, isLoading: isAuthLoading, logout } =
     useAuth();
 
@@ -36,7 +38,6 @@ export default function Dashboard() {
   const [restrictEditing, setRestrictEditing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState("");
-  const bottomInset = usePlaybackBottomInset();
   const pollGuardRef = useRef(createLatestPollGuard());
 
   useEffect(() => {
@@ -124,13 +125,7 @@ export default function Dashboard() {
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContainer,
-          { paddingBottom: bottomInset },
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
+      <ScreenScrollView contentContainerStyle={styles.scrollContainer}>
         <View style={styles.headerCard}>
           <Text style={styles.kicker}>Tableau de bord</Text>
           <Text style={styles.title}>Votre centre de contrôle musical</Text>
@@ -225,7 +220,7 @@ export default function Dashboard() {
         <TouchableOpacity style={styles.logoutButton} onPress={handleSignOut}>
           <Text style={styles.logoutText}>Se déconnecter</Text>
         </TouchableOpacity>
-      </ScrollView>
+      </ScreenScrollView>
 
       <Modal
         visible={isCreateModalOpen}
@@ -235,8 +230,13 @@ export default function Dashboard() {
       >
         <Screen style={styles.modalScreen}>
           <ScrollView
-            contentContainerStyle={styles.modalContainer}
+            style={styles.flex}
+            contentContainerStyle={[
+              styles.modalContainer,
+              { paddingBottom: Math.max(insets.bottom, 20) },
+            ]}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
           >
             <Text style={styles.modalTitle}>Créer une nouvelle playlist</Text>
 
@@ -304,7 +304,7 @@ export default function Dashboard() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#08111F" },
+  flex: { flex: 1 },
   centered: { alignItems: "center", justifyContent: "center" },
   topGlow: {
     position: "absolute",

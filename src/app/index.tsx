@@ -207,14 +207,16 @@ export default function Accueil() {
     <Screen>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
 
       <ScrollView
+        style={styles.flex}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
         <View style={styles.heroCard}>
           <Text style={styles.kicker}>Music Room</Text>

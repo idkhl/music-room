@@ -2,17 +2,17 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import Screen from "../components/screen";
+import ScreenBody from "../components/screen_body";
 import ScreenHeader from "../components/screen_header";
+import ScreenScrollView from "../components/screen_scroll_view";
 import { getMyActionLogs } from "../lib/api/logs";
 import { ApiError } from "../lib/api/client";
 import { useAuth } from "../lib/auth/AuthContext";
-import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 import type { ActionLog } from "../lib/types";
 
 function formatDate(timestamp: number | null): string {
@@ -46,7 +46,6 @@ function methodLabel(method: string): string {
 export default function ActivityLog() {
   const router = useRouter();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
-  const bottomInset = usePlaybackBottomInset();
 
   const [logs, setLogs] = useState<ActionLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -94,12 +93,8 @@ export default function ActivityLog() {
       <View style={styles.bottomGlow} />
       <ScreenHeader title="Journal d'activité" />
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContainer,
-          { paddingBottom: bottomInset },
-        ]}
-      >
+      <ScreenBody>
+        <ScreenScrollView contentContainerStyle={styles.scrollContainer}>
         <View style={styles.headerCard}>
           <Text style={styles.kicker}>Sécurité</Text>
           <Text style={styles.title}>Votre activité récente</Text>
@@ -151,7 +146,8 @@ export default function ActivityLog() {
             ))
           )}
         </View>
-      </ScrollView>
+        </ScreenScrollView>
+      </ScreenBody>
     </Screen>
   );
 }

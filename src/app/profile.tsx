@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -11,7 +10,9 @@ import {
   View,
 } from "react-native";
 import Screen from "../components/screen";
+import ScreenBody from "../components/screen_body";
 import ScreenHeader from "../components/screen_header";
+import ScreenScrollView from "../components/screen_scroll_view";
 import ServerSettings from "../components/server_settings";
 import * as authApi from "../lib/api/auth";
 import { ApiError } from "../lib/api/client";
@@ -22,7 +23,6 @@ import {
   getGoogleIdToken,
   isGoogleSignInAvailable,
 } from "../lib/auth/google";
-import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 
 const musicGenres = [
   "Pop",
@@ -52,7 +52,6 @@ function parseGenres(value: string | null): string[] {
 
 export default function Profile() {
   const router = useRouter();
-  const playbackBottomInset = usePlaybackBottomInset(36);
   const { user, isAuthenticated, isLoading: isAuthLoading, refreshUser } =
     useAuth();
 
@@ -142,13 +141,8 @@ export default function Profile() {
       <View style={styles.bottomGlow} />
       <ScreenHeader title="Profil" />
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.container,
-          { paddingBottom: playbackBottomInset },
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
+      <ScreenBody keyboard>
+        <ScreenScrollView bottomExtra={36} contentContainerStyle={styles.container}>
         <View style={styles.headerCard}>
           {avatarUrl ? (
             <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
@@ -328,7 +322,8 @@ export default function Profile() {
         </TouchableOpacity>
 
         <ServerSettings />
-      </ScrollView>
+        </ScreenScrollView>
+      </ScreenBody>
     </Screen>
   );
 }

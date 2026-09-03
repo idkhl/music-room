@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import DeezerSearchModal from "../../components/deezer_box";
 import Screen from "../../components/screen";
+import ScreenBody from "../../components/screen_body";
 import ScreenHeader from "../../components/screen_header";
 import { ApiError } from "../../lib/api/client";
 import * as playlistsApi from "../../lib/api/playlists";
@@ -293,10 +294,12 @@ export default function PlaylistDetailScreen() {
   }
 
   const isOwner = playlist.owner_email === user?.email;
+  const listBottomPadding = canEdit ? 8 : bottomInset;
 
   return (
     <Screen>
       <ScreenHeader compact />
+      <ScreenBody keyboard={isOwner}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Text style={styles.title} numberOfLines={2}>
@@ -395,7 +398,7 @@ export default function PlaylistDetailScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={[
           styles.listContainer,
-          { paddingBottom: 20 + bottomInset },
+          { paddingBottom: listBottomPadding },
         ]}
         ListEmptyComponent={
           <Text style={styles.emptyText}>
@@ -496,12 +499,13 @@ export default function PlaylistDetailScreen() {
 
       {canEdit && (
         <TouchableOpacity
-          style={[styles.addTrackButton, { marginBottom: 20 + bottomInset }]}
+          style={[styles.addTrackButton, { marginBottom: bottomInset }]}
           onPress={() => setIsSearchOpen(true)}
         >
           <Text style={styles.addTrackButtonText}>Ajouter depuis Deezer</Text>
         </TouchableOpacity>
       )}
+      </ScreenBody>
 
       <DeezerSearchModal
         visible={isSearchOpen}
@@ -601,6 +605,7 @@ const styles = StyleSheet.create({
   inviteRow: { flexDirection: "row", gap: 8, marginTop: 10 },
   inviteInput: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: "rgba(255, 255, 255, 0.04)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.08)",
@@ -680,7 +685,8 @@ const styles = StyleSheet.create({
   },
   removeButtonText: { color: "#FF8686", fontSize: 14, fontWeight: "700" },
   addTrackButton: {
-    margin: 20,
+    marginHorizontal: 20,
+    marginTop: 12,
     backgroundColor: "#FF7A00",
     padding: 16,
     borderRadius: 16,

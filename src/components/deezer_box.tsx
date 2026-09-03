@@ -3,14 +3,18 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Screen from "./screen";
+import ScreenBody from "./screen_body";
 import { searchDeezerTracks } from "../lib/deezer";
 import type { DeezerTrack } from "../lib/types";
 
@@ -25,6 +29,7 @@ export default function DeezerSearchModal({
   onClose,
   onValidate,
 }: DeezerSearchModalProps) {
+  const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState("");
   const [results, setResults] = useState<DeezerTrack[]>([]);
   const [selectedTracks, setSelectedTracks] = useState<DeezerTrack[]>([]);
@@ -87,83 +92,87 @@ export default function DeezerSearchModal({
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
       <Screen style={styles.screen}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Rechercher sur Deezer</Text>
-          <Text style={styles.subtitle}>
-            {selectedTracks.length} morceau(x) sélectionné(s)
-          </Text>
-        </View>
+        <ScreenBody keyboard>
+          <View style={styles.header}>
+            <Text style={styles.title}>Rechercher sur Deezer</Text>
+            <Text style={styles.subtitle}>
+              {selectedTracks.length} morceau(x) sélectionné(s)
+            </Text>
+          </View>
 
-        <View style={styles.searchRow}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Ex. eminem, daft punk..."
-            placeholderTextColor="#8C92A4"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onSubmitEditing={searchDeezer}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="search"
-          />
-          <TouchableOpacity
-            style={styles.searchButton}
-            onPress={searchDeezer}
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <ActivityIndicator color="#08111F" />
-            ) : (
-              <Text style={styles.searchButtonText}>Chercher</Text>
-            )}
-          </TouchableOpacity>
-        </View>
+          <View style={styles.searchRow}>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Ex. eminem, daft punk..."
+              placeholderTextColor="#8C92A4"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onSubmitEditing={searchDeezer}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+            />
+            <TouchableOpacity
+              style={styles.searchButton}
+              onPress={searchDeezer}
+              disabled={isLoading}
+            >
+              {isLoading ? (
+                <ActivityIndicator color="#08111F" />
+              ) : (
+                <Text style={styles.searchButtonText}>Chercher</Text>
+              )}
+            </TouchableOpacity>
+          </View>
 
-        {!!errorMessage && <Text style={styles.errorText}>{errorMessage}</Text>}
+          {!!errorMessage && <Text style={styles.errorText}>{errorMessage}</Text>}
 
-        <FlatList
-          style={styles.list}
-          data={results}
-          keyExtractor={(item) => item.id.toString()}
-          contentContainerStyle={styles.listContent}
-          keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={
-            !isLoading ? (
-              <Text style={styles.emptyText}>{emptyMessage}</Text>
-            ) : null
-          }
-          renderItem={({ item }) => {
-            const isSelected = selectedTracks.some((t) => t.id === item.id);
-            return (
-              <View style={[styles.trackCard, isSelected && styles.trackCardSelected]}>
-                <Image source={{ uri: item.album.cover_small }} style={styles.coverImage} />
-                <View style={styles.trackInfo}>
-                  <Text style={styles.trackTitle} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text style={styles.trackArtist} numberOfLines={1}>
-                    {item.artist.name}
-                  </Text>
+          <FlatList
+            style={styles.list}
+            data={results}
+            keyExtractor={(item) => item.id.toString()}
+            contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets
+            ListEmptyComponent={
+              !isLoading ? (
+                <Text style={styles.emptyText}>{emptyMessage}</Text>
+              ) : null
+            }
+            renderItem={({ item }) => {
+              const isSelected = selectedTracks.some((t) => t.id === item.id);
+              return (
+                <View style={[styles.trackCard, isSelected && styles.trackCardSelected]}>
+                  <Image source={{ uri: item.album.cover_small }} style={styles.coverImage} />
+                  <View style={styles.trackInfo}>
+                    <Text style={styles.trackTitle} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text style={styles.trackArtist} numberOfLines={1}>
+                      {item.artist.name}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.addButton, isSelected && styles.removeButton]}
+                    onPress={() => toggleTrack(item)}
+                  >
+                    <Text style={styles.addButtonText}>{isSelected ? "−" : "+"}</Text>
+                  </TouchableOpacity>
                 </View>
-                <TouchableOpacity
-                  style={[styles.addButton, isSelected && styles.removeButton]}
-                  onPress={() => toggleTrack(item)}
-                >
-                  <Text style={styles.addButtonText}>{isSelected ? "−" : "+"}</Text>
-                </TouchableOpacity>
-              </View>
-            );
-          }}
-        />
+              );
+            }}
+          />
 
-        <View style={styles.footer}>
-          <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
-            <Text style={styles.cancelButtonText}>Annuler</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.validateButton} onPress={handleValidate}>
-            <Text style={styles.validateButtonText}>Ajouter à la playlist</Text>
-          </TouchableOpacity>
-        </View>
+          <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+            <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
+              <Text style={styles.cancelButtonText}>Annuler</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.validateButton} onPress={handleValidate}>
+              <Text style={styles.validateButtonText}>Ajouter à la playlist</Text>
+            </TouchableOpacity>
+          </View>
+        </ScreenBody>
       </Screen>
     </Modal>
   );
@@ -229,7 +238,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: "#202A3D",
   },
-  trackInfo: { flex: 1 },
+  trackInfo: { flex: 1, minWidth: 0 },
   trackTitle: { fontSize: 15, fontWeight: "700", color: "#F6F8FF" },
   trackArtist: { fontSize: 13, color: "#B8C1D9", marginTop: 2 },
   addButton: {
@@ -246,7 +255,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingTop: 14,
     borderTopWidth: 1,
     borderTopColor: "rgba(255, 255, 255, 0.08)",
   },

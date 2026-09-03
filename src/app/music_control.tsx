@@ -12,14 +12,15 @@ import {
   View,
 } from "react-native";
 import Screen from "../components/screen";
+import ScreenBody from "../components/screen_body";
 import ScreenHeader from "../components/screen_header";
+import ScreenScrollView from "../components/screen_scroll_view";
 import { ApiError } from "../lib/api/client";
 import { copyText } from "../lib/clipboard";
 import * as devicesApi from "../lib/api/devices";
 import { useAuth } from "../lib/auth/AuthContext";
 import { normalizeEmail } from "../lib/email";
 import { createLatestPollGuard } from "../lib/poll";
-import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 import type { Device, Grant } from "../lib/types";
 
 const POLL_INTERVAL_MS = 2500;
@@ -149,7 +150,6 @@ function RemoteControlPanel({
 export default function MusicControl() {
   const router = useRouter();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
-  const bottomInset = usePlaybackBottomInset();
 
   const [devices, setDevices] = useState<Device[]>([]);
   const [sharedDevices, setSharedDevices] = useState<Device[]>([]);
@@ -465,11 +465,11 @@ export default function MusicControl() {
       <View style={styles.bottomGlow} />
       <ScreenHeader title="Contrôle musical" compact />
 
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={[styles.scrollContainer, { paddingBottom: bottomInset }]}
-        keyboardShouldPersistTaps="handled"
-      >
+      <ScreenBody keyboard>
+        <ScreenScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.scrollContainer}
+        >
         <View style={styles.headerCard}>
           <Text style={styles.kicker}>Délégation</Text>
           <Text style={styles.title}>Contrôlez la musique à distance</Text>
@@ -786,7 +786,8 @@ export default function MusicControl() {
             />
           </View>
         )}
-      </ScrollView>
+        </ScreenScrollView>
+      </ScreenBody>
 
       <Modal
         visible={!!deleteTarget}
@@ -1108,7 +1109,12 @@ const styles = StyleSheet.create({
   },
   statusChipActive: { backgroundColor: "rgba(17, 196, 182, 0.15)" },
   statusChipText: { color: "#B8C1D9", fontSize: 12, fontWeight: "600" },
-  commandRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+  commandRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    alignItems: "center",
+  },
   commandButton: {
     flex: 1,
     backgroundColor: "#FF7A00",

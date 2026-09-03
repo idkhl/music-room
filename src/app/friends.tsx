@@ -2,7 +2,6 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -10,13 +9,14 @@ import {
   View,
 } from "react-native";
 import Screen from "../components/screen";
+import ScreenBody from "../components/screen_body";
 import ScreenHeader from "../components/screen_header";
+import ScreenScrollView from "../components/screen_scroll_view";
 import { ApiError } from "../lib/api/client";
 import * as userApi from "../lib/api/user";
 import { useAuth } from "../lib/auth/AuthContext";
 import { normalizeEmail } from "../lib/email";
 import { createLatestPollGuard } from "../lib/poll";
-import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 import type { Friendship } from "../lib/types";
 
 const POLL_INTERVAL_MS = 4000;
@@ -24,7 +24,6 @@ const POLL_INTERVAL_MS = 4000;
 export default function Friends() {
   const router = useRouter();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
-  const bottomInset = usePlaybackBottomInset();
 
   const [friendships, setFriendships] = useState<Friendship[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -127,13 +126,8 @@ export default function Friends() {
       <View style={styles.bottomGlow} />
       <ScreenHeader title="Amis" />
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContainer,
-          { paddingBottom: bottomInset },
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
+      <ScreenBody keyboard>
+        <ScreenScrollView contentContainerStyle={styles.scrollContainer}>
         <View style={styles.headerCard}>
           <Text style={styles.kicker}>Amis</Text>
           <Text style={styles.title}>Vos connexions</Text>
@@ -258,7 +252,8 @@ export default function Friends() {
             </View>
           </>
         )}
-      </ScrollView>
+        </ScreenScrollView>
+      </ScreenBody>
     </Screen>
   );
 }
