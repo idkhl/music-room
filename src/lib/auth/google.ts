@@ -100,6 +100,10 @@ async function getGoogleIdTokenViaBrowser(): Promise<string> {
 
   const redirectUri = AuthSession.makeRedirectUri();
 
+  if (__DEV__) {
+    console.info(`[Google OAuth] redirect_uri utilisé : ${redirectUri}`);
+  }
+
   // In Expo Go, the redirect URI is `exp://<lan-ip>:8081` — it changes with
   // your network, so it's essentially never registered as an authorized
   // redirect URI in Google Cloud. Without this check, Google shows its own
@@ -140,9 +144,12 @@ async function getGoogleIdTokenViaBrowser(): Promise<string> {
     throw new Error("Connexion Google annulée.");
   }
   if (result.type === "error") {
-    throw new Error(
-      result.error?.description || "La connexion Google a échoué.",
-    );
+    const raw =
+      result.error?.description || result.error?.message || "La connexion Google a échoué.";
+    if (/redirect_uri_mismatch/i.test(raw)) {
+      throw new Error(formatRedirectUriMismatchMessage(redirectUri));
+    }
+    throw new Error(raw);
   }
   if (result.type !== "success") {
     throw new Error("La connexion Google a échoué. Réessayez.");
@@ -155,6 +162,18 @@ async function getGoogleIdTokenViaBrowser(): Promise<string> {
   }
 
   return idToken;
+}
+
+function formatRedirectUriMismatchMessage(redirectUri: string): string {
+  return (
+    "redirect_uri_mismatch : Google attend exactement « " +
+    redirectUri +
+    " » (visible dans la barre d'adresse quand vous cliquez sur Google). " +
+    "Ajoutez cette URL dans les Authorized JavaScript origins ET " +
+    "Authorized redirect URIs du client OAuth Web application " +
+    "(pas le client Android/iOS). Si vous testez sur le Mac avec la touche w, " +
+    "c'est souvent http://localhost:8081 — pas l'URL .exp.direct."
+  );
 }
 
 /** True when a native failure looks like a device/config problem (not a user cancel). */
@@ -234,10 +253,10 @@ export function describeGoogleAuthError(error: unknown): string {
       );
     }
     if (/redirect_uri_mismatch/i.test(raw)) {
-      return (
-        "L'adresse de redirection n'est pas autorisée dans Google Cloud pour cette origine. " +
-        "Ajoutez-la aux « Authorized redirect URIs » du client OAuth Web (voir README)."
-      );
+      const hint = /redirect_uri_mismatch : Google attend exactement/i.test(raw)
+        ? raw
+        : formatRedirectUriMismatchMessage("l'URL affichée dans votre navigateur");
+      return hint;
     }
     if (/invalid_client/i.test(raw)) {
       return "Client Google invalide. Vérifiez EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID et GOOGLE_CLIENT_ID (même projet Google Cloud).";
