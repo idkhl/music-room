@@ -38,6 +38,7 @@ module.exports = {
     scheme: "musicroom",
     userInterfaceStyle: "automatic",
     ios: {
+      bundleIdentifier: "com.anonymous.music-room",
       icon: "./assets/expo.icon",
       infoPlist: {
         NSAppTransportSecurity: {
@@ -46,6 +47,7 @@ module.exports = {
       },
     },
     android: {
+      package: "com.anonymous.musicroom",
       adaptiveIcon: {
         backgroundColor: "#E6F4FE",
         foregroundImage: "./assets/images/android-icon-foreground.png",

@@ -17,8 +17,10 @@ import { ApiError } from "../lib/api/client";
 import { useAuth } from "../lib/auth/AuthContext";
 import {
   describeGoogleAuthError,
+  getExpoTunnelWebUrl,
   getGoogleIdToken,
   getGoogleOAuthRedirectUri,
+  isExpoGo,
   isGoogleSignInAvailable,
 } from "../lib/auth/google";
 
@@ -368,6 +370,18 @@ export default function Accueil() {
             </View>
           )}
 
+          {isExpoGo() && (
+            <View style={styles.expoGoBanner}>
+              <Text style={styles.expoGoBannerTitle}>Démo sur téléphone</Text>
+              <Text style={styles.expoGoBannerText}>
+                Expo Go ne supporte pas Google Sign-In (adresse exp://). Utilisez
+                e-mail / mot de passe ici avec l’URL ngrok dans « Adresse du serveur
+                », ou ouvrez l’app dans Safari
+                {getExpoTunnelWebUrl() ? ` : ${getExpoTunnelWebUrl()}` : " (URL https://….exp.direct affichée dans le terminal Expo)"}.
+              </Text>
+            </View>
+          )}
+
           {isGoogleSignInAvailable() && (
             <>
               <View style={styles.dividerContainer}>
@@ -594,6 +608,25 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   googleButton: { backgroundColor: "#202A3D" },
+  expoGoBanner: {
+    marginTop: 12,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: "rgba(17, 196, 182, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(17, 196, 182, 0.35)",
+    gap: 6,
+  },
+  expoGoBannerTitle: {
+    color: "#11C4B6",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  expoGoBannerText: {
+    color: "#B8C1D9",
+    fontSize: 12,
+    lineHeight: 17,
+  },
   oauthHint: {
     color: "#8CC6FF",
     fontSize: 11,

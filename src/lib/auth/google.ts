@@ -28,11 +28,38 @@ function hasWebOAuthClientId(): boolean {
 
 /**
  * True as soon as ONE working path exists: the native dev-build SDK, or the
- * browser-based OAuth flow (works on web, and on Expo Go/native as a
- * fallback as long as the redirect URI is allow-listed in Google Cloud).
+ * browser-based OAuth flow on web. Expo Go is excluded: its redirect URI is
+ * always exp://… which Google Web OAuth clients cannot register.
  */
 export function isGoogleSignInAvailable(): boolean {
+  if (Constants.appOwnership === "expo") {
+    return false;
+  }
   return isNativeGoogleSignInAvailable() || hasWebOAuthClientId();
+}
+
+/** True when running inside the Expo Go app (not a dev build, not web). */
+export function isExpoGo(): boolean {
+  return Constants.appOwnership === "expo";
+}
+
+/**
+ * When Metro runs with --tunnel, hostUri is often `*.exp.direct:…`.
+ * That HTTPS URL is what you open in Safari on a phone (not Expo Go).
+ */
+export function getExpoTunnelWebUrl(): string | null {
+  const hostUri =
+    Constants.expoConfig?.hostUri ??
+    (Constants as { linkingUri?: string }).linkingUri;
+  if (!hostUri) return null;
+
+  const host = hostUri
+    .replace(/^[a-z+]+:\/\//i, "")
+    .split("/")[0]
+    .split(":")[0];
+
+  if (!host.includes("exp.direct")) return null;
+  return `https://${host}`;
 }
 
 /** Exact redirect URI Google expects for the current page (web: browser origin). */
@@ -124,10 +151,13 @@ async function getGoogleIdTokenViaBrowser(): Promise<string> {
   // browser, which looks like a broken/missing app to the user. Fail fast
   // with a clear French message and a working alternative instead.
   if (redirectUri.startsWith("exp://")) {
+    const tunnelWeb = getExpoTunnelWebUrl();
     throw new Error(
       "Connexion Google indisponible dans Expo Go (l'adresse de redirection " +
-        `${redirectUri} n'est pas autorisée dans Google Cloud et change à chaque réseau). ` +
-        "Utilisez l'app web (make docker-demo) ou un build natif, ou connectez-vous par e-mail / mot de passe.",
+        `${redirectUri} n'est pas autorisée dans Google Cloud). ` +
+        (tunnelWeb
+          ? `Ouvrez ${tunnelWeb} dans Safari pour utiliser Google, ou connectez-vous par e-mail / mot de passe ici.`
+          : "Ouvrez l'URL https://….exp.direct (tunnel Expo) dans Safari, ou connectez-vous par e-mail / mot de passe."),
     );
   }
 
