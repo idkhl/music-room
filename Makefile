@@ -1,4 +1,4 @@
-.PHONY: install install-backend install-frontend backend frontend start start-tunnel lan-ip test-backend test-frontend test-journeys test-all typecheck bench clean docker-up docker-up-mailpit docker-down docker-logs docker-ps docker-backend docker-demo
+.PHONY: install install-backend install-frontend backend frontend start start-tunnel expo-tunnel lan-ip test-backend test-frontend test-journeys test-all typecheck bench clean docker-up docker-up-mailpit docker-down docker-logs docker-ps docker-backend docker-demo
 
 install: install-backend install-frontend
 
@@ -27,6 +27,12 @@ start:
 start-tunnel:
 	@chmod +x scripts/dev-start-tunnel.sh scripts/lan-ip.sh
 	@./scripts/dev-start-tunnel.sh
+
+# Expo only: `expo start -c --tunnel` + QR of the HTTPS URL for Safari / Google.
+# Does not start the backend — run make docker-backend first if needed.
+expo-tunnel:
+	@chmod +x scripts/expo-tunnel-qr.sh scripts/print-qr.js
+	@./scripts/expo-tunnel-qr.sh
 
 # Prints this machine's LAN IPv4 address (best effort).
 lan-ip:
