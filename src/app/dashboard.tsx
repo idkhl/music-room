@@ -125,7 +125,7 @@ export default function Dashboard() {
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
 
-      <ScreenScrollView contentContainerStyle={styles.scrollContainer}>
+      <ScreenScrollView bottomExtra={28} contentContainerStyle={styles.scrollContainer}>
         <View style={styles.headerCard}>
           <Text style={styles.kicker}>Tableau de bord</Text>
           <Text style={styles.title}>Votre centre de contrôle musical</Text>
@@ -181,7 +181,7 @@ export default function Dashboard() {
           )}
         </View>
 
-        <View style={styles.sectionCard}>
+        <View style={[styles.sectionCard, styles.actionsSection]}>
           <Text style={styles.sectionTitle}>Actions rapides</Text>
           <TouchableOpacity
             style={styles.linkCard}
@@ -206,7 +206,7 @@ export default function Dashboard() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.linkCard}
+            style={[styles.linkCard, styles.linkCardLast]}
             onPress={() => router.push("/friends")}
           >
             <Text style={styles.cardTitle}>Amis</Text>
@@ -418,6 +418,12 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.08)",
     marginTop: 6,
   },
+  linkCardLast: {
+    marginBottom: 4,
+  },
+  actionsSection: {
+    marginBottom: 8,
+  },
   cardTitle: {
     fontSize: 16,
     fontWeight: "700",
@@ -432,6 +438,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: "center",
     backgroundColor: "rgba(255, 255, 255, 0.04)",
+    marginTop: 10,
   },
   logoutText: { color: "#8CC6FF", fontWeight: "800" },
   modalScreen: {
