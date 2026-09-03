@@ -391,6 +391,13 @@ export default function Accueil() {
                 <Text style={styles.oauthHint}>
                   Google Cloud Console (origines + redirect) :{" "}
                   {getGoogleOAuthRedirectUri()}
+                  {"\n"}
+                  Client OAuth Web (doit correspondre au .env) :{" "}
+                  {process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.slice(0, 12) ??
+                    "?"}
+                  …
+                  {process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.slice(-30) ??
+                    ""}
                 </Text>
               )}
             </>

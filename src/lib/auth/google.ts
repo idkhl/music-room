@@ -38,9 +38,14 @@ export function isGoogleSignInAvailable(): boolean {
 /** Exact redirect URI Google expects for the current page (web: browser origin). */
 export function getGoogleOAuthRedirectUri(): string {
   if (Platform.OS === "web" && typeof window !== "undefined") {
-    return window.location.origin;
+    const origin = window.location.origin;
+    // Chrome/Expo sometimes open 127.0.0.1 while Google Console has localhost.
+    if (/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) {
+      return origin.replace("127.0.0.1", "localhost");
+    }
+    return origin;
   }
-  return AuthSession.makeRedirectUri();
+  return AuthSession.makeRedirectUri({ preferLocalhost: true });
 }
 
 async function getGoogleIdTokenNative(): Promise<string> {
