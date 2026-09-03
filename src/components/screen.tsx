@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { StyleProp, StyleSheet, ViewStyle } from "react-native";
+import { Platform, StyleProp, StyleSheet, ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type ScreenProps = {
@@ -24,6 +24,13 @@ export default function Screen({ children, style, centered }: ScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#08111F" },
+  screen: {
+    flex: 1,
+    backgroundColor: "#08111F",
+    ...Platform.select({
+      web: { height: "100%", minHeight: "100dvh" } as object,
+      default: {},
+    }),
+  },
   centered: { alignItems: "center", justifyContent: "center" },
 });

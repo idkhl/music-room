@@ -13,11 +13,13 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Screen from "../components/screen";
+import ScreenBody from "../components/screen_body";
 import ScreenScrollView from "../components/screen_scroll_view";
 import { ApiError } from "../lib/api/client";
 import * as playlistsApi from "../lib/api/playlists";
 import { useAuth } from "../lib/auth/AuthContext";
 import { createLatestPollGuard } from "../lib/poll";
+import { scaleFontSize, useCompactLayout } from "../lib/responsive";
 import type { Playlist } from "../lib/types";
 
 const POLL_INTERVAL_MS = 4000;
@@ -39,6 +41,7 @@ export default function Dashboard() {
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState("");
   const pollGuardRef = useRef(createLatestPollGuard());
+  const compact = useCompactLayout();
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
@@ -125,10 +128,13 @@ export default function Dashboard() {
       <View style={styles.topGlow} />
       <View style={styles.bottomGlow} />
 
-      <ScreenScrollView bottomExtra={28} contentContainerStyle={styles.scrollContainer}>
+      <ScreenBody>
+        <ScreenScrollView bottomExtra={32} contentContainerStyle={styles.scrollContainer}>
         <View style={styles.headerCard}>
           <Text style={styles.kicker}>Tableau de bord</Text>
-          <Text style={styles.title}>Votre centre de contrôle musical</Text>
+          <Text style={[styles.title, { fontSize: scaleFontSize(32, compact) }]}>
+            Votre centre de contrôle musical
+          </Text>
           <Text style={styles.subtitle}>
             {user
               ? `Connecté(e) en tant que ${user.email}`
@@ -217,10 +223,14 @@ export default function Dashboard() {
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={styles.logoutButton} onPress={handleSignOut}>
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={handleSignOut}
+        >
           <Text style={styles.logoutText}>Se déconnecter</Text>
         </TouchableOpacity>
-      </ScreenScrollView>
+        </ScreenScrollView>
+      </ScreenBody>
 
       <Modal
         visible={isCreateModalOpen}
@@ -325,7 +335,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(17, 196, 182, 0.16)",
   },
   scrollContainer: {
-    flexGrow: 1,
     paddingHorizontal: 20,
     paddingTop: 20,
     gap: 14,
@@ -439,6 +448,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "rgba(255, 255, 255, 0.04)",
     marginTop: 10,
+    marginBottom: 8,
   },
   logoutText: { color: "#8CC6FF", fontWeight: "800" },
   modalScreen: {

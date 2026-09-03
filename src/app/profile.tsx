@@ -142,7 +142,7 @@ export default function Profile() {
       <ScreenHeader title="Profil" />
 
       <ScreenBody keyboard>
-        <ScreenScrollView bottomExtra={36} contentContainerStyle={styles.container}>
+        <ScreenScrollView bottomExtra={40} contentContainerStyle={styles.container}>
         <View style={styles.headerCard}>
           {avatarUrl ? (
             <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />

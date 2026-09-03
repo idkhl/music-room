@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { ScrollView, ScrollViewProps, StyleSheet } from "react-native";
+import { Platform, ScrollView, ScrollViewProps, StyleSheet } from "react-native";
 import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
 
 type ScreenScrollViewProps = ScrollViewProps & {
@@ -20,10 +20,11 @@ const ScreenScrollView = forwardRef<ScrollView, ScreenScrollViewProps>(
     return (
       <ScrollView
         ref={ref}
-        style={[styles.flex, style]}
+        style={[styles.flex, Platform.OS === "web" && styles.webScroll, style]}
         contentContainerStyle={[styles.content, contentContainerStyle, { paddingBottom }]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
+        nestedScrollEnabled
         {...props}
       />
     );
@@ -34,5 +35,11 @@ export default ScreenScrollView;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { flexGrow: 1 },
+  webScroll: Platform.select({
+    web: { height: "100%", overflow: "scroll" } as object,
+    default: {},
+  }),
+  content: {
+    flexGrow: 1,
+  },
 });

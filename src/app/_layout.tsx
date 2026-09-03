@@ -50,5 +50,9 @@ const styles = StyleSheet.create({
   stackContent: {
     flex: 1,
     backgroundColor: "#08111F",
+    ...Platform.select({
+      web: { height: "100%", minHeight: "100dvh" } as object,
+      default: {},
+    }),
   },
 });
