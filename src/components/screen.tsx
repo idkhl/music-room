@@ -10,7 +10,7 @@ type ScreenProps = {
 
 /**
  * Root screen wrapper with top/side safe areas (iOS notch, Android status bar).
- * Bottom inset is handled per ScrollView via usePlaybackBottomInset().
+ * Bottom inset is handled globally in _layout (mini-player reserve) and per ScrollView via useScrollBottomPadding().
  */
 export default function Screen({ children, style, centered }: ScreenProps) {
   return (

@@ -22,7 +22,7 @@ import { normalizeEmail } from "../../lib/email";
 import { normalizeRouteParam } from "../../lib/navigation";
 import { createLatestPollGuard } from "../../lib/poll";
 import { usePlayback } from "../../lib/playback/PlaybackContext";
-import { usePlaybackBottomInset } from "../../lib/playback/usePlaybackBottomInset";
+import { useScrollBottomPadding } from "../../lib/playback/usePlaybackBottomInset";
 import { canEditPlaylist } from "../../lib/playlists/permissions";
 import type { DeezerTrack, Playlist, PlaylistTrack } from "../../lib/types";
 
@@ -66,7 +66,7 @@ export default function PlaylistDetailScreen() {
   const playingTrackId = isThisPlaylistActive ? activePlayingTrackId : null;
   const loadingPreviewId = isThisPlaylistActive ? activeLoadingPreviewId : null;
   const isQueuePlaying = isThisPlaylistActive && activeIsQueuePlaying;
-  const bottomInset = usePlaybackBottomInset(20);
+  const bottomInset = useScrollBottomPadding(20);
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {

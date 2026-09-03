@@ -6,28 +6,35 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import MiniPlayer from "../components/mini_player";
 import { AuthProvider } from "../lib/auth/AuthContext";
 import { PlaybackProvider } from "../lib/playback/PlaybackContext";
+import { useMiniPlayerOverlayHeight } from "../lib/playback/usePlaybackBottomInset";
 
-// Lets the Google Sign-In browser popup/tab close itself and hand the
-// id_token back to the app once Google redirects here (web + Expo Go).
 WebBrowser.maybeCompleteAuthSession();
+
+function AppShell() {
+  const miniPlayerHeight = useMiniPlayerOverlayHeight();
+
+  return (
+    <View style={styles.root}>
+      <View style={[styles.stackHost, { paddingBottom: miniPlayerHeight }]}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: styles.stackContent,
+          }}
+        />
+      </View>
+      <MiniPlayer />
+    </View>
+  );
+}
 
 export default function Layout() {
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
+      <StatusBar style="light" translucent={Platform.OS === "android"} />
       <AuthProvider>
         <PlaybackProvider>
-          <View style={styles.root}>
-            <View style={styles.stackHost}>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: styles.stackContent,
-                }}
-              />
-            </View>
-            <MiniPlayer />
-          </View>
+          <AppShell />
         </PlaybackProvider>
       </AuthProvider>
     </SafeAreaProvider>
@@ -38,9 +45,8 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: "#08111F",
-    overflow: "hidden",
     ...Platform.select({
-      web: { minHeight: "100vh" as unknown as number },
+      web: { minHeight: "100dvh" as unknown as number },
       default: {},
     }),
   },

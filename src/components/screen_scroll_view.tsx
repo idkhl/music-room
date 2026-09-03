@@ -1,21 +1,19 @@
 import { forwardRef } from "react";
 import { Platform, ScrollView, ScrollViewProps, StyleSheet } from "react-native";
-import { usePlaybackBottomInset } from "../lib/playback/usePlaybackBottomInset";
+import { useScrollBottomPadding } from "../lib/playback/usePlaybackBottomInset";
 
 type ScreenScrollViewProps = ScrollViewProps & {
-  /** Extra space above the mini-player / nav bar. */
+  /** Extra space below the last item. */
   bottomExtra?: number;
-  /** Set explicitly to skip auto bottom padding (e.g. nested scroll). */
   bottomPadding?: number;
 };
 
 const ScreenScrollView = forwardRef<ScrollView, ScreenScrollViewProps>(
   function ScreenScrollView(
-    { contentContainerStyle, bottomExtra = 12, bottomPadding, style, ...props },
+    { contentContainerStyle, bottomExtra = 16, bottomPadding, style, ...props },
     ref,
   ) {
-    const bottomInset = usePlaybackBottomInset(bottomExtra);
-    const paddingBottom = bottomPadding ?? bottomInset;
+    const paddingBottom = bottomPadding ?? useScrollBottomPadding(bottomExtra);
 
     return (
       <ScrollView
@@ -25,6 +23,7 @@ const ScreenScrollView = forwardRef<ScrollView, ScreenScrollViewProps>(
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         nestedScrollEnabled
+        overScrollMode="always"
         {...props}
       />
     );
@@ -40,6 +39,6 @@ const styles = StyleSheet.create({
     default: {},
   }),
   content: {
-    flexGrow: 1,
+    paddingTop: 0,
   },
 });

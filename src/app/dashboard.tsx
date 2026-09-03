@@ -19,7 +19,7 @@ import { ApiError } from "../lib/api/client";
 import * as playlistsApi from "../lib/api/playlists";
 import { useAuth } from "../lib/auth/AuthContext";
 import { createLatestPollGuard } from "../lib/poll";
-import { scaleFontSize, useCompactLayout } from "../lib/responsive";
+import { scaleFontSize, scrollBottomExtra, useCompactLayout } from "../lib/responsive";
 import type { Playlist } from "../lib/types";
 
 const POLL_INTERVAL_MS = 4000;
@@ -129,7 +129,10 @@ export default function Dashboard() {
       <View style={styles.bottomGlow} />
 
       <ScreenBody>
-        <ScreenScrollView bottomExtra={32} contentContainerStyle={styles.scrollContainer}>
+        <ScreenScrollView
+          bottomExtra={scrollBottomExtra(compact, 20)}
+          contentContainerStyle={styles.scrollContainer}
+        >
         <View style={styles.headerCard}>
           <Text style={styles.kicker}>Tableau de bord</Text>
           <Text style={[styles.title, { fontSize: scaleFontSize(32, compact) }]}>
